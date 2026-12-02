@@ -232,7 +232,10 @@ cosign_image() {
 
     { brief_trace; } 2>/dev/null
     COSIGN_EXPERIMENTAL=false \
-    cosign sign -y --key env://COSIGN_PRIVATE_KEY "${image_full}@${digest}"
+    cosign sign -y \
+        --new-bundle-format=false \
+        --use-signing-config=false \
+        --key env://COSIGN_PRIVATE_KEY "${image_full}@${digest}"
     { brief_trace; } 2>/dev/null
 
     [[ -f "${digestfile}" ]] && rm "${digestfile}"

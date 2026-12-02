@@ -101,7 +101,7 @@ jobs:
                       --base-image "${BASE_IMAGE}"
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4.7.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -126,11 +126,11 @@ jobs:
                      --compression-level 19 \
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@v4.1.4
         with:
           use-sudo: true
           install-dir: /usr/bin
-          cosign-release: "v2.6.3"
+          cosign-release: 'v3.1.5'
 
       - name: Sign Container Image
         env:
