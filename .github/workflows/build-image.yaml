@@ -68,8 +68,8 @@ jobs:
           pwd
           ls -A1
           # Set Build Env
-          source "${GITHUB_WORKSPACE}/build/ENVAR"
-          printf '%s\n' "${ENVAR[@]}" >> "${GITHUB_ENV}"
+          #source "${GITHUB_WORKSPACE}/build/ENVAR"
+          #printf '%s\n' "${ENVAR[@]}" >> "${GITHUB_ENV}"
 
       - name: Build Image
         id: build-image
