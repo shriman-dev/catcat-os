@@ -127,17 +127,6 @@ extras() {
               --repod "assets" -f "yazi.desktop"
     get_ghraw --dstf "${icons_dir}/yazi.png" --repo "sxyazi/yazi" \
               --repod "assets" -f "logo.png"
-
-    # htop.desktop
-    get_ghraw --dstd "${dfiles_dir}" --repo "htop-dev/htop" \
-              -f "htop.desktop"
-    desktop-file-edit --set-key="Exec" --set-value="btm --basic" "${dfiles_dir}/htop.desktop"
-
-    # btop.desktop
-    get_ghraw --dstd "${dfiles_dir}" --repo "aristocratos/btop" \
-              -f "btop.desktop"
-    desktop-file-edit --set-key="Exec" --set-value="btm --config_location /etc/bottom/bottom.toml" \
-                      "${dfiles_dir}/btop.desktop"
 }
 
 process_package() {

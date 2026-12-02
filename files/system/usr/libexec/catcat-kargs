@@ -1,6 +1,7 @@
 #!/usr/bin/bash
 source /usr/lib/catcat-os/bash-lib.sh
 
+CPU_VENDOR=$(awk -F': ' '/vendor_id/ {print $2; exit}' /proc/cpuinfo)
 BOOTC_KARGS="/usr/lib/bootc/kargs.d/catcat.toml"
 EXISTING_KARGS="$(rpm-ostree kargs)"
 NEEDED_KARGS=()
@@ -12,6 +13,11 @@ for karg in "${COMMON_KARGS[@]}"; do
         NEEDED_KARGS+=("--append-if-missing=${karg}")
     fi
 done
+
+# For better idle power management on AMD CPUs
+if [[ "${CPU_VENDOR}" == "AuthenticAMD" ]]; then
+        NEEDED_KARGS+=("--append-if-missing=amd_pstate=active")
+fi
 
 if [[ "${EXISTING_KARGS}" =~ "nomodeset" ]]; then
     log "INFO" "Removing nomodeset"

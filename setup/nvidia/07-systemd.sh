@@ -15,3 +15,4 @@ DISABLE_SERVICES=(
 log "INFO" "Disabling and masking system services"
 systemctl -v disable "${DISABLE_SERVICES[@]}" || true
 systemctl -v mask "${DISABLE_SERVICES[@]}" || true
+log "INFO" "Disabled system services"

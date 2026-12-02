@@ -22,7 +22,7 @@ curl_get() { retry_cmd curl -fLsS --retry 5 -o "${1}" "${2}"; }
 aria2_get() {
     local out_file="${1}" url="${2}"
 
-    retry_cmd aria2c --quiet\
+    retry_cmd aria2c --quiet \
                      --continue=true \
                      --file-allocation=none \
                      --max-connection-per-server=16 \

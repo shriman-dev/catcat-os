@@ -125,7 +125,10 @@ ocopy() {
 
     if [[ ${#rem_paths[@]} -gt 1 ]]; then
         local prnt_srcd="" chld_srcs=() path prnt chld
-        ensure_dir "${dest_path}" || { err "Ocopy failed"; return 1; }
+
+        [[ -f "${dest_path}" ]] && { err "Destination path is not a directory"; return 1; }
+        ensure_dir "${dest_path}" || { err "Failed to create: ${dest_path}"; return 1; }
+
         for path in "${rem_paths[@]}"; do
             prnt="$(dirname -- "${path}")"
             chld="$(basename -- "${path}")"
@@ -138,6 +141,7 @@ ocopy() {
             prnt_srcd="${prnt}"
             chld_srcs+=("${chld}")
         done
+
         if [[ -n "${prnt_srcd}" ]]; then
             _otar_strm "${prnt_srcd}" "${chld_srcs[@]}" || { err "Ocopy failed"; return 1; }
         fi
@@ -154,7 +158,10 @@ ocopy() {
 
         if [[ -d "${srce_path}" ]]; then
             [[ ${spray_mode} -eq 1 ]] && { srce_prnt="${srce_path}"; srce_chld="."; }
-            ensure_dir "${dest_path}" || { err "Ocopy failed"; return 1; }
+
+            [[ -f "${dest_path}" ]] && { err "Destination path is not a directory"; return 1; }
+            ensure_dir "${dest_path}" || { err "Failed to create: ${dest_path}"; return 1; }
+
             _otar_strm "${srce_prnt}" "${srce_chld}" || { err "Ocopy failed"; return 1; }
             return 0
         fi
@@ -168,7 +175,8 @@ ocopy() {
             { err "Path exists on destination: ${dest_path}"; return 1; }
         dest_temp="${dest_prnt}/.ocopy_temp_$$"
         dest_path="${dest_temp}"
-        ensure_dir "${dest_path}" >/dev/null || { err "Ocopy failed"; return 1; }
+        ensure_dir "${dest_path}" >/dev/null || { err "Failed to create: ${dest_path}"; return 1; }
+
         _otar_strm "${srce_prnt}" "${srce_chld}" ||
             { err "Ocopy failed"; rm -rf -- "${dest_temp}"; return 1; }
         mv -f -- "${dest_temp}/${srce_chld}" "${dest_prnt}/${dest_chld}" ||

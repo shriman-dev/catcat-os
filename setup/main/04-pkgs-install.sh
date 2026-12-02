@@ -275,6 +275,7 @@ COMMON=(
     "dnscrypt-proxy"
 
     # Monitoring Tools
+    "htop"
     "procs"
     "nethogs"
     "tcpdump"
@@ -284,7 +285,7 @@ COMMON=(
     # Info Helper
     "which"
     "lshw"
-    "smartmontools"
+    #"smartmontools"
 
     # Disk Operations and Analyze
     #dmraid
@@ -298,7 +299,7 @@ COMMON=(
     # Backup, Archive. Encryption and Compression
     "++buttersnap"
     "rsync"
-    #"unrar"
+    "unrar"
     "unzip"
     "7zip"
     "7zip-standalone-all"

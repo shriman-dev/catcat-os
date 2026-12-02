@@ -3,11 +3,10 @@ source "${BUILD_SCRIPT_LIB}"
 set -euox pipefail
 
 services_enable() {
-#libvirtd.service cardwired.service
+#libvirtd.service cardwired.service podman.socket
     log "INFO" "Enabling system services"
     systemctl -f enable \
         nix.mount \
-        podman.socket \
         catcat-system-setup.service \
         catcat-os-update.timer \
         catcat-maintenance.timer \
