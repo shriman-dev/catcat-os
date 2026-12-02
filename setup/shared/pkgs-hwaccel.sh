@@ -30,7 +30,6 @@ HWACCEL_PKGS=(
 
 NTIVO_PKGS=(
     "ffmpeg-libs"
-    "rar"
     "libva-utils"
     "intel-vaapi-driver"
     "pipewire-libs-extra"
