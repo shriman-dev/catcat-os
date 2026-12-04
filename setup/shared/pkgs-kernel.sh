@@ -19,7 +19,7 @@ cachy_kernel() {
     )
     local addons=(
         "scx-scheds"
-        "scx-tools"
+        "scx-tools-git"
         "scx-manager"
     )
     # Cachy copr
