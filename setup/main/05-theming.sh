@@ -241,7 +241,7 @@ apply_default_configs() {
 
     local default_gtk_theme="${SYS_CACHE}/usr/share/themes/Catppuccin-Orange-Dark"
     ocopy "${default_gtk_theme}"/{gtk-2.0,gtk-3.0,gtk-4.0} /usr/share/themes/Default
-    ocopy "${default_gtk_theme}/gtk-4.0" /etc/skel/.config
+    ocopy --no-spray "${default_gtk_theme}/gtk-4.0" /etc/skel/.config
 
     mkdir -vp /etc/skel/.config/dconf
     /usr/bin/dconf update

@@ -67,7 +67,7 @@ ocopy() {
     # SC2030 - Modification of variable is local (to subshell caused by (..) group)
     # shellcheck disable=SC2030
     _otar_strm() (
-        set -xeuo pipefail
+        set -euo pipefail
         local srcd_path="${1}"; shift
         [[ ${over_write} -eq 0 ]] && xtargs+=("--keep-old-files")
         [[ ${skip_perms} -eq 1 ]] && xtargs+=("--no-same-owner" "--no-same-permissions")

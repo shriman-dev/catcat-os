@@ -10,7 +10,7 @@ sync_libadwaita_theme() {
     [[ -n "${selected_theme}" || -n "${theme_path}" ]] || return 0
     [[ "${selected_theme}" != "${previous_theme}" ]] || return 0
 
-    ocopy "${theme_path}/gtk-4.0" "${HOME}/.config" &&
+    ocopy --no-spray "${theme_path}/gtk-4.0" "${HOME}/.config" &&
     return 0
 }
 

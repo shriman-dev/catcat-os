@@ -235,7 +235,7 @@ theme_flatpak_apps() {
         done
 
         [[ ! -d "${CONFIG}/gtk-4.0" || -n "$(ls -A "${CONFIG}/gtk-4.0" 2>/dev/null)" ]] ||
-            ocopy "${SKEL}/.config/gtk-4.0" "${CONFIG}"
+            ocopy --no-spray "${SKEL}/.config/gtk-4.0" "${CONFIG}"
     fi
     log "INFO" "Done"
 }
@@ -272,13 +272,13 @@ setup_apps() {
     # Setup additional apps config
     local ptyxis_catppuccin="${LOCALSHARE}/org.gnome.Ptyxis/palettes/Catppuccin-Mocha-CatCat.palette"
     [[ ! -f "${ptyxis_catppuccin}" ]] && {
-        ocopy "${SKEL}/.local/share/org.gnome.Ptyxis" "${LOCALSHARE}" ||
+        ocopy --no-spray "${SKEL}/.local/share/org.gnome.Ptyxis" "${LOCALSHARE}" ||
             err "Failed to configure Ptyxis"
     }
 
     local gedit_catppuccin="${HOME_DIR}/.var/app/org.gnome.gedit/data/libgedit-gtksourceview-300/styles/catppuccin-mocha.xml"
     [[ ! -f "${gedit_catppuccin}" ]] && {
-        ocopy "${SKEL}/.var/app/org.gnome.gedit" "${HOME_DIR}/.var/app" ||
+        ocopy --no-spray "${SKEL}/.var/app/org.gnome.gedit" "${HOME_DIR}/.var/app" ||
             err "Failed to configure Gedit"
     }
 

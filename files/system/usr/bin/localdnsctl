@@ -154,7 +154,7 @@ setup_localdns() {
             {
                 local archive_parts
                 readarray -t archive_parts < \
-                    <(find "${store_dir}" -type f -name '*.tar.*' | sort -n)
+                    <(find "${store_dir}" -type f -name '*.tar.*' | sort)
 
                 cat "${archive_parts[@]}" | tar -C "${tmp_dir}"/ --zstd -xvf - &&
                 cp ${_vb:+-v} -f -- "${tmp_dir}/${src_file}" "${dst_file}"
