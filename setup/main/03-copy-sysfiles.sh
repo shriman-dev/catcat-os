@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 BUILD_FILES_DIR="${BUILD_ROOT_DIR}/files"
 SYS_CACHE="${BUILD_CACHE_DIR}/system-remote-configs"
@@ -13,7 +13,8 @@ mv -v "${cachy}/usr/lib/modprobe.d"/*amdgpu.conf \
       "${cachy}/usr/lib/modprobe.d/cachy-amdgpu.conf" || true
 mv -v "${cachy}/usr/lib/modprobe.d"/*blacklist.conf \
       "${cachy}/usr/lib/modprobe.d/cachy-blacklist.conf" || true
-ocopy --ttar-opts \
+ocopy --tar-opts \
+      --exclude='.git' \
       --exclude='usr/bin/dlss-swapper*' \
       --exclude='usr/lib/modprobe.d/nvidia.conf' \
       --exclude='usr/lib/udev/rules.d/71-nvidia.rules' \
@@ -28,12 +29,18 @@ log "INFO" "Fetching remote configurations"
 # Justfiles
 #
 
+# Flathub repo
+ensure_dir "${SYS_CACHE}/etc/flatpak/remotes.d"
+ocurl "${SYS_CACHE}/etc/flatpak/remotes.d/flathub.flatpakrepo" \
+      "https://dl.flathub.org/repo/flathub.flatpakrepo"
+
+
 # Udev rules
 get_ghraw --dstd "${SYS_CACHE}/usr/lib/udev/rules.d" --repo "M0Rf30/android-udev-rules" \
           -f "51-android.rules"
 
 if [[ ! -d "${FETCHED}/gamedev_udev" ]]; then
-    get_file "/tmp/game-devices-udev.zip" \
+    oget "/tmp/game-devices-udev.zip" \
         "https://codeberg.org/fabiscafe/game-devices-udev/archive/main.zip" &&
     unarchive "/tmp/game-devices-udev.zip" "${FETCHED}/gamedev_udev"
 fi

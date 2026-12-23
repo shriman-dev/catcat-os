@@ -91,4 +91,3 @@ pkgs_hwaccel() {
     log "INFO" "Hardware Acceleration packages installed successfully"
 }
 pkgs_hwaccel
-

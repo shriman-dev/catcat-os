@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 #############################
 # Boot, Services and System #
@@ -20,8 +20,8 @@ systemd_dir="/usr/lib/systemd"
 # Avahi daemon to stop when unneeded
 mkdir -vp "${systemd_dir}/system"/avahi-daemon.{service.d,socket.d}
 echo "[Unit]
-StopWhenUnneeded=true" | tee \
-            "${systemd_dir}/system"/avahi-daemon.{service.d,socket.d}/stop-when-unneeded.conf
+StopWhenUnneeded=true" \
+        | tee "${systemd_dir}/system"/avahi-daemon.{service.d,socket.d}/stop-when-unneeded.conf
 
 log "INFO" "Disabling coredump for better security and performance"
 no_coredump_conf="disable-coredump.conf"
@@ -81,8 +81,9 @@ log "INFO" "Adding support for Ad/Malware blocking"
 log "INFO" "Enabling localdns"
 check_file_presence "/etc/${PROJECT_NAME}/localdns.d/config.json"
 
-TMP_DIR="${BUILD_CACHE_DIR}/fetched" \
-bash -x /usr/bin/localdnsctl -v --switch-backend dnscrypt --setup
+bash -xeu /usr/bin/localdnsctl -v --switch-backend dnscrypt
+LOCALDNS_CACHE="${BUILD_CACHE_DIR}/fetched/localdns" \
+bash -xeu /usr/bin/localdnsctl -v --setup store
 
 # Remove symlinked resolv conf in post setup
 [[ -L /etc/resolv.conf ]] && log "WARN" "/etc/resolv.conf is a symlink, remove it in post setup"
@@ -129,4 +130,3 @@ check_file_presence "${mute_mic_file}"
 ######################
 # Package Management #
 ######################
-

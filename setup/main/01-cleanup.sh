@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 shopt -s dotglob
 
 # Cleanup is not required when rebuilding image of current project
@@ -46,8 +46,7 @@ fi
 cachy="${BUILD_CACHE_DIR}/conf_repos/cachyos_settings"
 if [[ -d "${cachy}" ]]; then
     log "INFO" "Removing unneeded configurations in cachyos settings"
-    rm -rvf "${cachy}"/.git \
-            "${cachy}"/etc/debuginfod \
+    rm -rvf "${cachy}"/etc/debuginfod \
             "${cachy}"/usr/lib/NetworkManager \
             "${cachy}"/usr/lib/sysctl.d \
             "${cachy}"/usr/lib/systemd/journald.conf.d \

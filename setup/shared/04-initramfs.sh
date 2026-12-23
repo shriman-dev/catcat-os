@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 log "INFO" "Regenerating initramfs"
 readarray -t KERNEL_PATH < \
@@ -13,7 +13,7 @@ DRACUT="/usr/bin/dracut"
 
 # Set dracut log levels via temporary config file
 # To prevent performance issues from default journal logging
-temp_conf_file="$(mktemp '/etc/dracut.conf.d/zzz-loglevels-XXXXXXXXXX.conf')"
+temp_conf_file="$(mktemp '/etc/dracut.conf.d/zzz-loglevels-XXXXXXXXXXXXXXX.conf')"
 cat > "${temp_conf_file}" <<'EOF'
 stdloglvl=4
 sysloglvl=0

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 SYS_CACHE="${BUILD_CACHE_DIR}/system-theming"
 
 desktop_files() {
@@ -12,6 +12,7 @@ desktop_files() {
     desktop-file-edit --set-icon="mintsources-maintenance" "${entries_dir}"/org.gnome.Settings.desktop
     desktop-file-edit --set-icon="np2" "${entries_dir}"/oneko.desktop
     desktop-file-edit --set-icon="/usr/share/icons/yazi.png" "${entries_dir}"/yazi.desktop || true
+    desktop-file-edit --set-icon="dev.zed.Zed" "${entries_dir}"/dev.zed.Zed-Preview.desktop
 
     # To use catcat update
 #    desktop-file-edit --set-key="Exec" --set-value="/usr/bin/sudo /usr/bin/update all" \
@@ -105,7 +106,7 @@ install_icon_themes() {
         icons_archive="/tmp/icons/$(basename -- "${icons_url}").tar"
 
         mkdir -vp "$(dirname -- "${icons_archive}")"
-        get_file "${icons_archive}" "${icons_url}"
+        oget "${icons_archive}" "${icons_url}"
         unarchive "${icons_archive}" "${icons_archive}.extract" >/dev/null
 
         find "${icons_archive}.extract" -type d -name "24x24" | while read -r papirus_subd; do
@@ -134,7 +135,7 @@ install_gtk_themes() {
         theme_archive="/tmp/themes/$(basename -- "${theme_url}").tar"
 
         mkdir -vp "$(dirname -- "${theme_archive}")"
-        get_file "${theme_archive}" "${theme_url}"
+        oget "${theme_archive}" "${theme_url}"
         unarchive "${theme_archive}" "${theme_archive}.extract" >/dev/null
 
         install_exec="$(find "${theme_archive}.extract" -type f -name 'install.sh' -print -quit)"
@@ -163,7 +164,7 @@ install_gtk_themes() {
 build_gdm_theme() {
     log "INFO" "Building GDM theme"
 
-    local gdm_resource gdm_resource_list gmd_theme_tmp gmd_theme_path 
+    local gdm_resource gdm_resource_list=() gmd_theme_tmp gmd_theme_path
     local background_wall gdm_xml resource resource_path
     gdm_resource="/usr/share/gnome-shell/gnome-shell-theme.gresource"
     gmd_theme_tmp="/tmp/gnome-shell"
@@ -250,25 +251,6 @@ apply_default_configs() {
     tree /etc/dconf/
 }
 
-#install_vscodium_ext() {
-#    log "INFO" "Install extensions for vscodium"
-#    # Install extensions for vscodium
-#    vsc_ext_dir="${SYS_CACHE}/etc/skel/.vscode-oss/extensions"
-#    local vscodium_extlist=(
-#        "jeronimoekerdt.color-picker-universal"
-#        "catppuccin.catppuccin-vsc"
-#        "catppuccin.catppuccin-vsc-icons"
-#    )
-
-#    mkdir -vp /tmp/vscodiumdata "${vsc_ext_dir}"
-#    for vsc_ext in "${vscodium_extlist[@]}"; do
-#        codium --no-sandbox --user-data-dir /tmp/vscodiumdata --extensions-dir \
-#                            "${vsc_ext_dir}" --install-extension "${vsc_ext}"
-#    done
-#    rm -rf /tmp/vscodiumdata
-#    log "INFO" "Installed vscodium extensions"
-#}
-
 gnome_shell_ext() {
     log "INFO" "Copying gnome shell extensions to system default path"
     ocopy /etc/skel/.local/share/gnome-shell/extensions /usr/share/gnome-shell/extensions
@@ -282,9 +264,9 @@ install_icon_themes
 install_gtk_themes
 build_gdm_theme
 apply_default_configs
-#install_vscodium_ext
 gnome_shell_ext
 
 log "INFO" "Copying cached files"
 ocopy "${SYS_CACHE}" /
 fc-cache --system-only --really-force "/usr/share/fonts"
+gtk-update-icon-cache -f -t "/usr/share/icons/hicolor"

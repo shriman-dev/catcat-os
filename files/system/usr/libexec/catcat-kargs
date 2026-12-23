@@ -6,7 +6,7 @@ BOOTC_KARGS="/usr/lib/bootc/kargs.d/catcat.toml"
 EXISTING_KARGS="$(rpm-ostree kargs)"
 NEEDED_KARGS=()
 
-readarray -t COMMON_KARGS < <(grep '"' "${BOOTC_KARGS}" | cut -d '"' -f2)
+readarray -t COMMON_KARGS < <(grep -- '"' "${BOOTC_KARGS}" | cut -d '"' -f2)
 
 for karg in "${COMMON_KARGS[@]}"; do
     if [[ ! "${EXISTING_KARGS}" =~ "${karg}" ]]; then

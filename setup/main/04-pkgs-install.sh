@@ -71,7 +71,7 @@ DESKTOP_EXTRAS=(
     #"++llama-cpp"
     "moreutils"
     "ShellCheck"
-    "codium" # From terra
+    "zed-preview" # From terra
 
     # Android Tools
     "scrcpy" # From terra

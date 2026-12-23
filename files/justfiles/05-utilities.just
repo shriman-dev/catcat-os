@@ -6,7 +6,7 @@ bios:
     if [[ -d /sys/firmware/efi ]]; then
       systemctl reboot --firmware-setup
     else
-      err "Rebooting to legacy BIOS from OS is not supported."
+      die "Rebooting to legacy BIOS from OS is not supported."
     fi
 
 
@@ -34,7 +34,7 @@ toggle-auto-power-profile ACTION="prompt":
     fi
     OPTION={{ ACTION }}
     if [[ "${OPTION}" == "prompt" ]]; then
-      echo "Automatic power profile management status: ${bold}${CURRENT_STATE}${normal}"
+      log "INFO" "Automatic power profile management status: ${bold}${CURRENT_STATE}${normal}"
       echo "Enable or Disable automatic power profile management?"
       OPTION=$(ugum choose Enable Disable)
     elif [[ "${OPTION,,}" == "help" ]]; then
@@ -79,8 +79,7 @@ clean-system:
 [group("utilities")]
 add-user-to-input-group:
     #!/usr/bin/bash
-    if ! grep -q "input" /etc/group; then
-      sudo bash -c 'grep "^input" /usr/lib/group >> /etc/group'
+    if ! grep -q -- "input" /etc/group; then
+      sudo bash -c 'grep -- "^input" /usr/lib/group >> /etc/group'
     fi
     sudo usermod -a -G input ${USER}
-

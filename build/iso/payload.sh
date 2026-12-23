@@ -60,7 +60,11 @@ dnf5 install -y "${ISO_PACKAGES[@]}"
 
 # Install Flatpak Packages
 # Add flathub repo
-curl_get /etc/flatpak/remotes.d/flathub.flatpakrepo https://dl.flathub.org/repo/flathub.flatpakrepo
+if [[ ! -f "/etc/flatpak/remotes.d/flathub.flatpakrepo" ]]; then
+    ensure_dir "/etc/flatpak/remotes.d"
+    ocurl "/etc/flatpak/remotes.d/flathub.flatpakrepo" \
+          "https://dl.flathub.org/repo/flathub.flatpakrepo"
+fi
 flatpak remote-modify --system --prio=10 flathub
 
 # Install flatpaks
@@ -159,20 +163,5 @@ cp /src/files/iso.yaml /usr/lib/bootc-image-builder/iso.yaml
 # Mount a larger tmpfs to /var/tmp at boot time to avoid this issue.
 rm -rf /var/tmp
 mkdir /var/tmp
-tee /etc/systemd/system/var-tmp.mount << 'EOF'
-[Unit]
-Description=Larger tmpfs for /var/tmp on live system
-
-[Mount]
-What=tmpfs
-Where=/var/tmp
-Type=tmpfs
-Options=size=50%%,nr_inodes=1m,x-systemd.graceful-option=usrquota
-
-[Install]
-WantedBy=local-fs.target
-EOF
+cp -f /usr/lib/systemd/system/var-tmp.mount /etc/systemd/system/var-tmp.mount
 systemctl enable var-tmp.mount
-
-
-

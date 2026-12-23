@@ -17,7 +17,6 @@ Choose() {
 # 1 = No
 Confirm() {
     ugum confirm "$@"
-    echo $?
 }
 
 # Function to generate background color from foreground color
@@ -41,10 +40,12 @@ Urllink() {
 # Function to generates a centered text header
 # With customizable padding character, width, and symmetrical padding
 symmetric_heading() {
-    local text="$1" padding_char="${2:-#}" output_width=${3:-75} color_var="${4:-noc}"
+    local text="$1" padding_char="${2:-#}" output_width=${3} color_var="${4:-noc}"
     local -n color="${color_var}"
-    local total=$(( output_width - ${#text} - 2 ))
 
+    [[ -n "${output_width:-}" ]] || output_width=$(tput cols 2>/dev/null || echo 80)
+
+    local total=$(( output_width - ${#text} - 2 ))
     if (( total < 0 )); then
         err "Text too long for width ${output_width}"
         return 1
@@ -62,8 +63,11 @@ symmetric_heading() {
 
 # Same as above but with upper and lower borders using given character
 enclosed_heading() {
-    local text="${1}" padding_char="${2:-#}" output_width=${3:-75} border
+    local text="${1}" padding_char="${2:-#}" output_width=${3} border
     local -n color_ref="${4:-noc}"
+
+    [[ -n "${output_width:-}" ]] || output_width=$(tput cols 2>/dev/null || echo 80)
+
     printf -v border "%${output_width}s"; border=${border// /"${padding_char}"}
 
     printf "\n%s\n" "${color_ref}${border}${noc}"

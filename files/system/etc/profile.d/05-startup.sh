@@ -5,7 +5,7 @@ fi
 
 # User specific environment
 if [[ -d ~/.shell.d ]]; then
-    for rc in ~/.shell.d/*; do
+    for rc in ~/.shell.d/*.sh; do
         if [[ -f "${rc}" ]]; then
             source "${rc}"
         fi

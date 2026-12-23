@@ -20,7 +20,7 @@ DESKTOP_EXTRAS=(
 #    "app/org.gnome.ColorViewer/x86_64/stable"
 
     # Productivity and Development
-    "app/dev.zed.Zed/x86_64/stable"
+    "app/com.vscodium.codium/x86_64/stable"
     "app/com.logseq.Logseq/x86_64/stable"
 
     # Gaming Apps

@@ -30,11 +30,11 @@ sync_default_configs() {
         cp -vf /usr/share/catcat-os/LS_COLORS_DIR/* "${CATCAT_CONFD}/LS_COLORS_DIR"/
 
         # MangoHud
-        local mangohud_preset=".config/MangoHud/default/MangoHud.conf.preset"
+        local mangohud_preset="MangoHud/default/MangoHud.conf.preset"
         local mangohud_conf="${CONFIG}/MangoHud/MangoHud.conf"
 
         ensure_dir "$(dirname -- "${CONFIG}/${mangohud_preset}")"
-        cp -vf "${SKEL}/${mangohud_preset}" "${CONFIG}/${mangohud_preset}"
+        cp -vf "${SKEL}/.config/${mangohud_preset}" "${CONFIG}/${mangohud_preset}"
 
         ln -srfv "${CONFIG}/${mangohud_preset}" "${mangohud_conf}"
         # TODO: Enable this after few versions
@@ -122,7 +122,8 @@ set_folder_icons() {
         local _dir
         for _dir in "${!icons[@]}"; do
             ensure_dir "${HOME_DIR}/${_dir}"
-            { gio set "${HOME_DIR}/${_dir}" metadata::custom-icon-name "${icons[${_dir}]}" &&
+            {
+                gio set "${HOME_DIR}/${_dir}" metadata::custom-icon-name "${icons[${_dir}]}" &&
                 log "INFO" "Folder icon '${icons[${_dir}]}' set to ${HOME_DIR}/${_dir}"
             } || err "Failed to set Folder icon '${icons[${_dir}]}' to ${HOME_DIR}/${_dir}"
         done
@@ -135,7 +136,7 @@ setup_bookmarks_userdirs() {
     local user_dirs_file="${CONFIG}/user-dirs.dirs"
     local bookmarks="${CONFIG}/gtk-3.0/bookmarks"
 
-    if ! grep "HOME/Me/" "${user_dirs_file}"; then
+    if ! grep -- "HOME/Me/" "${user_dirs_file}"; then
         log "INFO" "Setting up default user directories..."
         bak_before "${user_dirs_file}"
         cp -drvf "${SKEL}/.config/user-dirs.dirs" "${user_dirs_file}" ||
@@ -144,7 +145,7 @@ setup_bookmarks_userdirs() {
 
     ensure_dir "/tmp/tmp-${USER}"
     if systemctl is-active gdm; then
-        if ! grep "admin:/// AdminRoot" "${bookmarks}"; then
+        if ! grep -- "admin:/// AdminRoot" "${bookmarks}"; then
         log "INFO" "Adding Bookmarks"
         bak_before "${bookmarks}"
         ensure_dir "$(dirname -- "${bookmarks}")"
@@ -177,7 +178,7 @@ remove_unnecessary_directories() {
     [[ -d "${HOME_DIR}/Templates" ]] && rm -rf "${HOME_DIR}/Templates"
     local _dir
     for _dir in "${dirlist[@]}"; do
-        [[ -d "${_dir}" ]] && rmdir -v "${_dir}"
+        [[ -d "${_dir}" ]] && rmdir -v -- "${_dir}"
     done
 
     [[ -d "${HOME_DIR}/.mozilla" && ! -f "${HOME_DIR}/.mozilla/firefox/profiles.ini" ]] &&
@@ -219,13 +220,21 @@ theme_flatpak_apps() {
         ensure_dir "${LOCALSHARE}"/{themes,icons,fonts}
         local _dir
         for _dir in themes icons; do
-            [[ -d "${HOME_DIR}/.${_dir}" ]] &&
-            ocopy "${HOME_DIR}/.${_dir}"/* "${LOCALSHARE}/${_dir}" &&
-            rm -rvf "${HOME_DIR}/.${_dir}"
-            ln -srfTv "${LOCALSHARE}/${_dir}" "${HOME_DIR}/.${_dir}"
+            [[ -L "${HOME_DIR}/.${_dir}" ]] && continue
+
+            if [[ -d "${HOME_DIR}/.${_dir}" ]]; then
+                ensure_dir "${LOCALSHARE}/${_dir}"
+                mv -f "${HOME_DIR}/.${_dir}"/* "${LOCALSHARE}/${_dir}"
+                [[ -n "$(ls -A "${HOME_DIR}/.${_dir}" 2>/dev/null)" ]] && {
+                    err "${HOME_DIR}/.${_dir} is not empty after moving files; leaving it in place"
+                    continue
+                }
+                rmdir -v -- "${HOME_DIR}/.${_dir}"
+                ln -srfTv "${LOCALSHARE}/${_dir}" "${HOME_DIR}/.${_dir}"
+            fi
         done
 
-        [[ ! -d "${CONFIG}/gtk-4.0" || -n "$(ls -A "${CONFIG}/gtk-4.0")" ]] ||
+        [[ ! -d "${CONFIG}/gtk-4.0" || -n "$(ls -A "${CONFIG}/gtk-4.0" 2>/dev/null)" ]] ||
             ocopy "${SKEL}/.config/gtk-4.0" "${CONFIG}"
     fi
     log "INFO" "Done"
@@ -273,17 +282,6 @@ setup_apps() {
             err "Failed to configure Gedit"
     }
 
-    # VSCodium extensions
-    local vs_extdir="${HOME_DIR}/.vscode-oss/extensions"
-    ensure_dir "${vs_extdir}"
-    if [[ -d "${SKEL}/.vscode-oss" ]]; then
-        ls -A1d "${vs_extdir}"/*atppuccin* || {
-            ocopy "${SKEL}/.vscode-oss/extensions"/* "${vs_extdir}"
-        }
-    fi
-
-    [[ ! -d "${CONFIG}/VSCodium" ]] && ocopy "${SKEL}/.config/VSCodium" "${CONFIG}"
-
     log "INFO" "Done"
 }
 
@@ -316,4 +314,3 @@ main
 #gtk-update-icon-cache
 #gtk4-update-icon-cache
 ###
-

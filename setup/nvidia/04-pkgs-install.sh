@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 pkgs_nvidia() {
     local kernel_ver kmod_ver driver_ver
-    kernel_ver="$(rpm -q "${CUSTOM_KERNEL:-kernel}" --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n')"
+    kernel_ver="$(rpm -q "${CUSTOM_KERNEL:-"kernel"}" --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n')"
 
     log "INFO" "Installing NVIDIA Drivers Packages"
-    dnf_action install kernel-headers "${CUSTOM_KERNEL:-kernel}"-devel-matched \
+    dnf_action install kernel-headers "${CUSTOM_KERNEL:-"kernel"}"-devel-matched \
                        akmods gcc gcc-c++
 
     # TODO: remove this when fixed upstream
@@ -48,7 +48,7 @@ pkgs_nvidia() {
 
     # Finalize
     # SELinux policies for NVIDIA image
-    curl_get "${BUILD_CACHE_DIR}/fetched/nvidia-container.pp" \
+    ocurl "${BUILD_CACHE_DIR}/fetched/nvidia-container.pp" \
          "https://raw.githubusercontent.com/NVIDIA/dgx-selinux/master/bin/RHEL9/nvidia-container.pp"
     semodule -i "${BUILD_CACHE_DIR}/fetched/nvidia-container.pp"
 

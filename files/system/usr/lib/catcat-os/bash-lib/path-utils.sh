@@ -31,10 +31,11 @@ check_filesystem() {
 
 validate_path() {
     local path fs_check="" actual_fs=""
-    [[ $# -eq 0 ]] && die "No path provided to validate"
 
     # Identify if first arg is a filesystem type instead of a path
-    [[ "$1" != */* ]] && fs_check="${1}" && shift
+    [[ $# -gt 1 && "${1}" != */* ]] && { fs_check="${1}"; shift; }
+
+    [[ $# -eq 0 ]] && die "No path provided to validate"
 
     for path in "$@"; do
         [[ ! -d "${path}" ]] && die "Path does not exist: ${path}"
@@ -47,19 +48,20 @@ validate_path() {
     done
 }
 
-populated_or_afile_dirs() {
+sub_populated_dirs() {
     local _dir dir_items items_count
-    shopt -s dotglob nullglob
-    find "${1}" -type d | while read -r _dir; do
-        dir_items=("${_dir}"/*)
-        items_count=${#dir_items[@]}
-        if [[ ${items_count} -gt 1 ]]; then
-            # Print when it's a populated directory
-            echo "${_dir}"
-        elif [[ ${items_count} -eq 1 && -f "${dir_items[0]}" ]]; then
-            # Print when it's a directory with a file
-            echo "${_dir}"
-        fi
-    done
-    shopt -u dotglob nullglob
+    (
+        shopt -s dotglob nullglob
+        find "${1}" -type d | while read -r _dir; do
+            dir_items=("${_dir}"/*)
+            items_count=${#dir_items[@]}
+            if [[ ${items_count} -gt 1 ]]; then
+                # Print when it's a populated directory
+                echo "${_dir}"
+            elif [[ ${items_count} -eq 1 && -f "${dir_items[0]}" ]]; then
+                # Print when it's a directory with a file
+                echo "${_dir}"
+            fi
+        done
+    )
 }

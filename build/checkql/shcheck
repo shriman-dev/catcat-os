@@ -8,9 +8,9 @@ readarray -t found_scripts < <(fd -HI -t f \
                                   -E '**/bin/pipes\.sh' \
                                   -E '**/raw/catcat-papirus-folders-build\.sh' \
                                   -E '**/etc/grub.d/**' \
-                                  -x file --mime {} | sort | \
-                                     rg --color=always '(application|text)/x-.*shellscript' | \
-                                     cut -d: -f1)
+                                  -x file --mime {} | sort \
+                                  | rg --color=always '(application|text)/x-.*shellscript' \
+                                  | cut -d: -f1)
 
 
 # Disabled checks

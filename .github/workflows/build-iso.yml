@@ -54,7 +54,7 @@ jobs:
         id: prep-env
         shell: bash
         run: |
-          set -euox pipefail
+          set -xeuo pipefail
           # Env Info
           id
           lsblk --all -o +FSUSED,FSSIZE,LABEL,FSTYPE
@@ -142,4 +142,3 @@ jobs:
 #    name: Create Release
 #    if: ${{ github.workflow_ref != job.workflow_ref }}
 #    uses: ./.github/workflows/create-release.yml
-

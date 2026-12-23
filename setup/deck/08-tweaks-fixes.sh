@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 log "INFO" "Applying handheld specific tweaks"
 if [[ -d /usr/share/ublue-os ]]; then

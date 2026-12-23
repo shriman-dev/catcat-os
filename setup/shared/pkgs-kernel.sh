@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 #"kernel-devel-matched-$(rpm -q 'kernel' --queryformat '%{VERSION}')"
 KER_DEVEL=(
     "kernel-headers"
-    "${CUSTOM_KERNEL:-kernel}-devel"
-    "${CUSTOM_KERNEL:-kernel}-devel-matched"
+    "${CUSTOM_KERNEL:-"kernel"}-devel"
+    "${CUSTOM_KERNEL:-"kernel"}-devel-matched"
 )
 
 cachy_kernel() {
@@ -26,8 +26,8 @@ cachy_kernel() {
     dnf5 -y copr enable "bieszczaders/kernel-cachyos"
 
     # Disable build crahsing scriptlets
-#    printf '%s\n' '#!/bin/sh' 'exit 0' | \
-#        tee /usr/lib/kernel/install.d/{05-rpmostree,50-dracut}.install
+#    printf '%s\n' '#!/bin/sh' 'exit 0' \
+#     | tee /usr/lib/kernel/install.d/{05-rpmostree,50-dracut}.install
 
     dnf5 -y clean dbcache
     dnf5 -y --setopt=tsflags=noscripts install "${ker_pkgs[@]}"

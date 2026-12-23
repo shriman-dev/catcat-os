@@ -8,8 +8,8 @@ STAGE="${IMG_FLAVOR^^}: "
 
 setup_heading "Build Stage - ${STAGE%:*} | Image - ${IMAGE_NAME}:${IMG_FLAVOR}"
 
-#run_step "blue" "Cleaning Up" \
-#         "${BUILD_SETUP_DIR}/deck/01-cleanup.sh"
+run_step "blue" "Cleaning Up" \
+         "${BUILD_SETUP_DIR}/deck/01-cleanup.sh"
 
 #run_step "yellow" "Debloating" \
 #         "${BUILD_SETUP_DIR}/deck/02-debloat.sh"
@@ -43,4 +43,3 @@ run_step "blue" "Regenerating Initramfs" \
 
 run_step "yellow" "Post Build Setup" \
          "${BUILD_SETUP_DIR}/shared/05-post-setup.sh"
-

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 services_enable() {
 #libvirtd.service cardwired.service podman.socket
     log "INFO" "Enabling system services"
     systemctl -f enable \
         nix.mount \
+        var-tmp.mount \
         catcat-system-setup.service \
         catcat-os-update.timer \
         catcat-maintenance.timer \
@@ -129,6 +130,7 @@ DISABLE_SERVICES=(
     "systemd-nsresourced.service"
     "systemd-nsresourced.socket"
     "systemd-remount-fs.service"
+    "systemd-resolved.service"
 )
 
 GLOBAL_DISABLE_SERVICES=(

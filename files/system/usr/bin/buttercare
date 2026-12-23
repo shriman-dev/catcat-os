@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 source /usr/lib/catcat-os/bash-lib.sh
-
-VERBOSE=
+LOG_VERBOSITY=0
+_vb=
 
 # Get all BTRFS mount points
 get_btrfs_mounts() {
@@ -34,10 +34,10 @@ balance() {
 
     local mounts=("${path}")
     if [[ "${path}" == "all" ]]; then
-        log "INFO" "Auto detecting BTRFS mount points"
+        log "DEBUG" "Auto detecting BTRFS mount points"
         mounts=()
         readarray -t mounts < <(get_btrfs_mounts)
-        log "INFO" "Mount points detected: ${mounts[*]}"
+        log "DEBUG" "Mount points detected: ${mounts[*]}"
     fi
 
     btrfs_df() {
@@ -49,11 +49,11 @@ balance() {
     for _mount in "${mounts[@]}"; do
         validate_path "btrfs" "${_mount}"
         log "INFO" "Starting balance on ${_mount}"
-        [[ -n ${VERBOSE} ]] && btrfs_df "Pre-balance"
+        [[ -n ${_vb} ]] && btrfs_df "Pre-balance"
         echo ""
         "${BTRFS[@]}" balance start -musage="${musage}" -dusage="${dusage}" --enqueue "${_mount}"
         echo ""
-        [[ -n ${VERBOSE} ]] && btrfs_df "Post-balance"
+        [[ -n ${_vb} ]] && btrfs_df "Post-balance"
         log "INFO" "Balance completed for ${_mount}"
     done
 }
@@ -109,7 +109,7 @@ Usage: $(basename -- "${0}") [global_options] command1 [options] [command2 [opti
 
 Global Options:
   -h, --help                  Show this help message
-  -v, --verbose               Enable verbose output (use -vv for debug mode)
+  -v, --verbose               Enable verbose output (use -vv for extra verbosity)
 
 Commands:
   usage
@@ -154,7 +154,7 @@ exec_subcommand() {
     local cmd="${1}"; shift
     BTRFS=("btrfs")
     FSTRIM=("fstrim")
-    [[ -n "${VERBOSE:-}" ]] && {
+    [[ -n "${_vb:-}" ]] && {
         BTRFS+=("-v")
         FSTRIM+=("-v")
     }
@@ -184,17 +184,22 @@ exec_subcommand() {
 }
 
 main() {
-    local rem_args arg curr_cmd curr_args
+    local rem_args arg curr_cmd curr_args=()
 
-    [[ $# -eq 0 ]] && show_help
+    [[ $# -eq 0 ]] && die "No options provided" show_help
     # Iterate through all arguments and capture global flags
     rem_args=()
     while [[ $# -gt 0 ]]; do
         case "${1}" in
-            -h|--help)    show_help;          exit  0 ;;
-            -v|--verbose) VERBOSE=1;          shift 1 ;;
-            -vv)          VERBOSE=3;          shift 1 ;;
-            *)            rem_args+=("${1}"); shift 1 ;;
+            -h|--help)
+                show_help;          exit  0 ;;
+            -v|--verbose)
+                LOG_VERBOSITY=1;    shift 1 ;;
+            -vv)
+                LOG_VERBOSITY=3
+                _vb=1;              shift 1 ;;
+            *)
+                rem_args+=("${1}"); shift 1 ;;
         esac
     done
 

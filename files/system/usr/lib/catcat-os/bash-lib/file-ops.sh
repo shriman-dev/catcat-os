@@ -2,24 +2,36 @@
 bak_before() {
     [[ -e "${1}" ]] || { log "WARN" "Does not exists: ${1}"; return 0; }
     if [[ ! -e "${1}.og.bak" ]]; then
-        cp ${VERBOSE:+-v} -drf -- "${1}" "${1}.og.bak" ||
-            { err "Backup failed for orignal ${1}"; return 1; }
+        cp ${_vb:+-v} -drf -- "${1}" "${1}.og.bak" ||
+            { err "Backup failed for original ${1}"; return 1; }
     fi
-    cp ${VERBOSE:+-v} -drf -- "${1}" "${1}.bak" || { err "Backup failed for ${1}"; return 1; }
+    cp ${_vb:+-v} -rf -- "${1}" "${1}.bak" || { err "Backup failed for ${1}"; return 1; }
 }
 
 bakstore() {
-    if [[ -d "${1}" && ! -d "${1}.bak" ]]; then
-        mv ${VERBOSE:+-v} -- "${1}" "${1}.bak"
-    fi
+    local path
+    path="${1%.bak}"
+
+    [[ -e "${path}" ]] || return 0
+    [[ -e "${path}.bak" ]] && return 0
+
+    mv ${_vb:+-v} -- "${path}" "${path}.bak"
 }
 
-bakrestore() { mv ${VERBOSE:+-v} -- "${1}.bak" "${1}"; }
+bakrestore() {
+    local path
+    path="${1%.bak}"
+
+    [[ -n "${path}" ]] || return 1
+    [[ -e "${path}.bak" ]] || return 1
+
+    mv -f ${_vb:+-v} -- "${path}.bak" "${path}"
+}
 
 unarchive() {
     local archive="${1}" dest="${2}"
 
-    [[ -z "${archive}" || -z "${dest}" ]] && die "No archive or destination path was provided"
+    [[ -f "${archive}" ]] || die "Invalid archive path: ${archive}"
 
     ensure_dir "${dest}"
     case "${archive,,}" in
@@ -33,13 +45,15 @@ unarchive() {
             ;;
         *.rar)
             log "DEBUG" "Extracting RAR archive in: ${dest}"
-            cd "${dest}" || return 1
-            unrar x "${archive}"
-            cd -         || return 1
+            ( cd -- "${dest}" && unrar x "${archive}" )
             ;;
-        *.tar.*|*.tar|*.tbz|*.tbz2|*.tgz|*.tlz|*.txz|*.tzst)
+        *.tar.bz|*.tar.bz2|*.tar.gz|*.tar.lz4|*.tar.lz|*.tar.lzma|*.tar.lzo|*.tar.xz)
             log "DEBUG" "Extracting TAR archive in: ${dest}"
-            tar ${VERBOSE:+-v} -xf "${archive}" -C "${dest}"
+            tar ${_vb:+-v} -xf "${archive}" -C "${dest}"
+            ;;
+        *.tar|*.tar.z|*.tar.zst|*.tbz2|*.tbz|*.tgz|*.tlz|*.tlzo|*.txz|*.tzst)
+            log "DEBUG" "Extracting TAR archive in: ${dest}"
+            tar ${_vb:+-v} -xf "${archive}" -C "${dest}"
             ;;
         *)
             die "Unknown archive file: ${archive}"
@@ -48,18 +62,18 @@ unarchive() {
 }
 
 ocopy() {
-    local verbose=0 skip_perms=1 spray_mode=1 over_write=1 taropt paths=() ttargs=() xtargs=()
+    local skip_perms=1 spray_mode=1 over_write=1 taropt paths=() ttargs=() xtargs=()
 
     # SC2030 - Modification of variable is local (to subshell caused by (..) group)
     # shellcheck disable=SC2030
     _otar_strm() (
-        set -o pipefail
+        set -xeuo pipefail
         local srcd_path="${1}"; shift
         [[ ${over_write} -eq 0 ]] && xtargs+=("--keep-old-files")
         [[ ${skip_perms} -eq 1 ]] && xtargs+=("--no-same-owner" "--no-same-permissions")
 
-        tar -C "${srcd_path}" "${ttargs[@]}" -cf - -- "$@" | \
-        tar -C "${dest_path}" "${xtargs[@]}" -xf -
+        tar -C "${srcd_path}" "${ttargs[@]}" -cf - -- "$@" \
+        | tar -C "${dest_path}" "${xtargs[@]}" -xf -
     )
 
     # SC2031 - Variable was modified in a subshell. That change might be lost.
@@ -67,7 +81,6 @@ ocopy() {
     while [[ $# -gt 0 ]]; do
         case "${1}" in
             -v|--verbose)
-                verbose=1
                 xtargs+=("-v")
                 ;;
             -a|--archive)
@@ -83,10 +96,10 @@ ocopy() {
             --no-spray)
                 spray_mode=0
                 ;;
-            --ttar-opts|--xtar-opts)
+            --tar-opts|--xar-opts)
                 case "${1}" in
-                    --ttar-opts) taropt=tt ;;
-                    --xtar-opts) taropt=xt ;;
+                    --tar-opts) taropt=tt ;;
+                    --xar-opts) taropt=xt ;;
                     *) err "Unknown option ${1}"; return 1 ;;
                 esac
                 ;;
@@ -173,7 +186,7 @@ ocopy() {
 
         [[ ${over_write} -eq 0 && -e "${dest_path}" ]] &&
             { err "Path exists on destination: ${dest_path}"; return 1; }
-        dest_temp="${dest_prnt}/.ocopy_temp_$$"
+        dest_temp="$(mktemp -d "${dest_prnt}/.ocopy_temp_XXXXXXXXXXXXXXX")"
         dest_path="${dest_temp}"
         ensure_dir "${dest_path}" >/dev/null || { err "Failed to create: ${dest_path}"; return 1; }
 

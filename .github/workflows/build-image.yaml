@@ -59,7 +59,7 @@ jobs:
         id: prep-env
         shell: bash
         run: |
-          set -euox pipefail
+          set -xeuo pipefail
           # Env Info
           id
           lsblk --all -o +FSUSED,FSSIZE,LABEL,FSTYPE

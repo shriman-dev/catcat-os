@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 log "INFO" "Build environment info"
 cat /etc/resolv.conf
 
 log "INFO" "Preparing build environment"
 log "INFO" "Creating needed directories"
-mkdir -vp "${BUILD_CACHE_DIR}/system"/{etc,usr} \
-          "${BUILD_CACHE_DIR}/conf_repos" \
-          "${BUILD_CACHE_DIR}/fetched" \
-          "${BUILD_CACHE_DIR}/rpm"
-
-mkdir -vp "/etc/${PROJECT_NAME}" \
+mkdir -vp "${BUILD_CACHE_DIR}/fetched" \
+          "/etc/${PROJECT_NAME}" \
           "/etc/skel/.local/share/${PROJECT_NAME}" \
           "/usr/lib/${PROJECT_NAME}" \
           "/usr/share/${PROJECT_NAME}/certs" \

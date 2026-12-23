@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 # Container image policy
 log "INFO" "Configuring container signing policy"
@@ -16,7 +16,7 @@ if [[ "$(jq -r '.default[0].type' "${POLICY_FILE}")" == "insecureAcceptAnything"
     cp -vf "${TEMPLATE_POLICY}" "${POLICY_FILE}"
 fi
 
-if ! grep "\"${PROJECT_REGISTRY}/${IMAGE_NAME}\"" "${POLICY_FILE}"; then
+if ! grep -- "\"${PROJECT_REGISTRY}/${IMAGE_NAME}\"" "${POLICY_FILE}"; then
     jq --arg image_url "${PROJECT_REGISTRY}/${IMAGE_NAME}" \
        --arg cosign_pub_key "${COSIGN_PUB_KEY}" \
     '.transports.docker |=
@@ -49,20 +49,23 @@ readarray -t KERNEL_PATH < \
     <(find /usr/lib/modules -mindepth 2 -maxdepth 2 -type f -name "vmlinuz" -exec dirname -- {} \;)
 
 sbsign_modules() {
-    local kpath="${1}" kver modules_dir sign_file _kmodules _kmod
+    local kpath="${1}" kver modules_dir sign_file _kmodules=() _kmod
     kver="$(basename -- "${kpath}")"
     modules_dir="${kpath}/extra"
     sign_file="$(find "/usr/src/kernels/${kver}" -type f -name 'sign-file' -print -quit)"
 
-    [[ ! -x "${sign_file}" ]] && sign_file="$(find "${kpath}" -type f -name 'sign-file' -print -quit)"
-    [[ ! -x "${sign_file}" ]] && sign_file="$(rpm -qal 'kernel*' | grep -E "${kver}.*sign-file$")"
-    [[ ! -x "${sign_file}" ]] && die "Could not find 'sign-file'"
+    [[ ! -x "${sign_file}" ]] &&
+        sign_file="$(find "${kpath}" -type f -name 'sign-file' -print -quit)"
+    [[ ! -x "${sign_file}" ]] &&
+        sign_file="$(rpm -qal -- 'kernel*' | grep -E -- "${kver}.*sign-file$")"
+    [[ ! -x "${sign_file}" ]] &&
+        die "Could not find 'sign-file'"
 
     sign_module() {
         ${sign_file} sha512 "${SBMOK_KEY}" "${SBMOK_CRT}" "${1}" || die "Failed to sign: ${1}"
     }
-    
-    if [[ -d "${modules_dir}" && -n "$(ls -A "${modules_dir}")" ]]; then
+
+    if [[ -d "${modules_dir}" && -n "$(ls -A "${modules_dir}" 2>/dev/null)" ]]; then
         readarray -t _kmodules < <(find "${modules_dir}" -type f -name '*\.ko*')
         log "DEBUG" "Signing kernel modules... Total count: ${#_kmodules[@]}"
         for _kmod in "${_kmodules[@]}"; do
@@ -90,41 +93,47 @@ sbsign_modules() {
                     sign_module "${_kmod%.zst}"
                     zstd --quiet --force --rm "${_kmod%.zst}"
                     ;;
-                *)  return 1
+                *)
+                    err "Unsupported kernel object: ${_kmod}"
+                    return 1
                     ;;
             esac
         done
     fi
 }
 
-if [[ -f "${SBMOK_KEY}" && -f "${SBMOK_DER}" ]]; then
-    log "INFO" "Signing kernel and kernel modules with secureboot keys"
-    ker_checksum_dir="/usr/share/${PROJECT_NAME}/kernel_checksum"
-    mkdir -vp "${ker_checksum_dir}"
+log "INFO" "Signing kernel and kernel modules with secureboot keys"
+ker_checksum_dir="/usr/share/${PROJECT_NAME}/kernel_checksum"
+mkdir -vp "${ker_checksum_dir}"
 
-    openssl x509 -inform DER -in "${SBMOK_DER}" -outform PEM -out "${SBMOK_CRT}"
-    [[ ! -f "${SBMOK_CRT}" ]] && die "Failed to create PEM certificate"
+openssl x509 -inform DER -in "${SBMOK_DER}" -outform PEM -out "${SBMOK_CRT}"
+[[ ! -f "${SBMOK_CRT}" ]] && die "Failed to create PEM certificate"
 
-    if [[ "${#KERNEL_PATH[@]}" -gt 1 ]]; then
-        log "WARN" "Multiple kernel versions found"
-        log "WARN" "Single kernel recommended for efficient secureboot signing"
-    elif [[ "${#KERNEL_PATH[@]}" -eq 0 ]]; then
-        die "Failed to find kernel"
-    fi
-
-    for kernel_path in "${KERNEL_PATH[@]}"; do
-        kernel_ver="$(basename -- "${kernel_path}")"
-        vmlinuz_image="${kernel_path}/vmlinuz"
-        # Remove any existing kernel signature before signing
-        sbattach --remove "${vmlinuz_image}" || true
-        sbsign --key  "${SBMOK_KEY}" \
-               --cert "${SBMOK_CRT}" \
-               --output "${vmlinuz_image}" \
-               "${vmlinuz_image}" || die "Failed to sign: ${vmlinuz_image}"
-        sha256sum "${vmlinuz_image}" > "${ker_checksum_dir}/kernel-ver-${kernel_ver}.sha"
-        sbsign_modules "${kernel_path}"
-        log "DEBUG" "Verifying signature for kernel version: ${kernel_ver}"
-        sbverify --list "${vmlinuz_image}"
-    done
-    log "INFO" "Successfully signed kernel and kernel modules"
+if [[ "${#KERNEL_PATH[@]}" -gt 1 ]]; then
+    log "WARN" "Multiple kernel versions found"
+    log "WARN" "Single kernel recommended for efficient secureboot signing"
+elif [[ "${#KERNEL_PATH[@]}" -eq 0 ]]; then
+    die "Failed to find kernel"
 fi
+
+for kernel_path in "${KERNEL_PATH[@]}"; do
+    kernel_ver="$(basename -- "${kernel_path}")"
+    vmlinuz_img="${kernel_path}/vmlinuz"
+    vmlinuz_tmp="${vmlinuz_img}.tmp.$$"
+
+    # Remove any existing kernel signature before signing
+    sbattach --remove "${vmlinuz_img}" || true
+    sbsign --key  "${SBMOK_KEY}" \
+           --cert "${SBMOK_CRT}" \
+           --output "${vmlinuz_tmp}" \
+           "${vmlinuz_img}" || die "Failed to sign: ${vmlinuz_img}"
+
+    mv -f -- "${vmlinuz_tmp}" "${vmlinuz_img}"
+    sha256sum "${vmlinuz_img}" > "${ker_checksum_dir}/kernel-ver-${kernel_ver}.sha"
+
+    sbsign_modules "${kernel_path}" || die "Module signing failed for ${kernel_path}"
+
+    log "DEBUG" "Verifying signature for kernel version: ${kernel_ver}"
+    sbverify --list "${vmlinuz_img}"
+done
+log "INFO" "Successfully signed kernel and kernel modules"

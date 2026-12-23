@@ -1,58 +1,79 @@
 #!/usr/bin/bash
 source /usr/lib/catcat-os/bash-lib.sh
 source /usr/etc/catcat-os/build_info
+ONE_DAY=86400
+LOCK_FILE="/run/catcat-os/${0##*/}.lock"
 
-FREQ_UPDATE_FLATPAK_APPS=(
-    "org.mozilla.firefox"
-    "io.gitlab.librewolf-community"
-    "net.mullvad.MullvadBrowser"
-    "org.garudalinux.firedragon"
-    "one.ablaze.floorp"
-    "app.zen_browser.zen"
-    "net.waterfox.waterfox"
-    "org.torproject.torbrowser-launcher"
-    "org.kde.falkon"
-    "org.gnome.Epiphany"
-    "re.sonny.Tangram"
-    "io.github.ungoogled_software.ungoogled_chromium"
-    "org.chromium.Chromium"
-    "com.brave.Browser"
-    "com.vivaldi.Vivaldi"
-    "com.opera.Opera"
-    "com.microsoft.Edge"
-    "com.google.Chrome"
-)
+# Prevent multiple instances
+ensure_dir "$(dirname -- "${LOCK_FILE}")"
+exec 277>"${LOCK_FILE}"
+flock -n 277 || exit 0
 
-FLATPAK_PATHS=("/var/lib/flatpak/app")
-readarray -t FLATPAK_APPS < \
-            <(find "${FLATPAK_PATHS[@]}" -maxdepth 1 -mindepth 1 -type d -printf "%f\n")
+# Update selected Flatpak apps
+update_flatpak_apps() {
+    local flatpak_paths flatpak_apps=() selected_apps app
 
-if check_network_connection; then
-    for app in "${FREQ_UPDATE_FLATPAK_APPS[@]}"; do
-        if [[ " ${FLATPAK_APPS[*]} " =~ " ${app} " ]]; then
-            /usr/bin/flatpak update --assumeyes --noninteractive "${app}"
+    flatpak_paths=("/var/lib/flatpak/app")
+    selected_apps=(
+        "org.mozilla.firefox"
+        "io.gitlab.librewolf-community"
+        "net.mullvad.MullvadBrowser"
+        "org.garudalinux.firedragon"
+        "one.ablaze.floorp"
+        "app.zen_browser.zen"
+        "net.waterfox.waterfox"
+        "org.torproject.torbrowser-launcher"
+        "org.kde.falkon"
+        "org.gnome.Epiphany"
+        "re.sonny.Tangram"
+        "io.github.ungoogled_software.ungoogled_chromium"
+        "org.chromium.Chromium"
+        "com.brave.Browser"
+        "com.vivaldi.Vivaldi"
+        "com.opera.Opera"
+        "com.microsoft.Edge"
+        "com.google.Chrome"
+    )
+
+    has_cmd flatpak || return 0
+    [[ -d "${flatpak_paths[0]}" ]] || return 0
+
+    readarray -t flatpak_apps < \
+            <(find "${flatpak_paths[@]}" -maxdepth 1 -mindepth 1 -type d -printf "%f\n")
+
+    for app in "${selected_apps[@]}"; do
+        if [[ " ${flatpak_apps[*]} " =~ " ${app} " ]]; then
+            flatpak update --system --assumeyes --noninteractive "${app}"
         fi
     done
-fi
-unset app
+}
 
-##########################################################################################
-
-# Update appstream data daily
+# To update appstream data daily
 # This is replacement for fedora-atomic-desktop-appstream-cache-refresh.service
 # So the service can be disabled safely
-one_day=86400
-appstream_log="/etc/catcat-os/log/appstream.log"
+refresh_appstream() {
+    local log_file tmp_log _rc=0
+    log_file="/etc/catcat-os/log/appstream.log"
 
-ensure_dir "$(dirname -- "${appstream_log}")"
-ensure_file "${appstream_log}"
+    has_cmd appstreamcli || return 0
 
-if check_network_connection; then
-    if is_older_than "${appstream_log}" "${one_day}"; then
-        date "+%a %b %d %H:%M:%S %Y" > "${appstream_log}"
-        appstreamcli refresh --force >> "${appstream_log}"
+    ensure_dir "$(dirname -- "${log_file}")"
+    if [[ ! -f "${log_file}" ]] || is_older_than "${log_file}" "${ONE_DAY}"; then
+        tmp_log="$(mktemp)" || return 1
+        {
+            date "+%a %b %d %H:%M:%S %Y" || true
+            appstreamcli refresh --force || _rc=1
+        } > "${tmp_log}" 2>&1
+
+        if [[ ${_rc} -eq 1 ]]; then
+            rm -f -- "${tmp_log}"
+            return 1
+        fi
+
+        cat "${tmp_log}" > "${log_file}"
+        rm -f -- "${tmp_log}"
     fi
-fi
+}
 
 ##########################################################################################
 
@@ -65,7 +86,7 @@ on_connection() {
 
     if [[ "${conn_type}" =~ 'wifi=' ]]; then
         ssid="${conn_type#*=}"
-        connected_ssid="$(nmcli -f IN-USE,ACTIVE,SSID dev wifi | grep "^\*.*yes")"
+        connected_ssid="$(nmcli -t -f IN-USE,ACTIVE,SSID dev wifi list | grep -- '^*:yes')"
         [[ "${connected_ssid}" =~ "${ssid}" ]] && return 0
     elif [[ "$(nmcli -f TYPE connection show --active)" =~ "${conn_type}" ]]; then
         return 0
@@ -75,47 +96,60 @@ on_connection() {
 }
 
 update_cmd() {
-    local one_day=86400 one_week logfile firstboot_file
-    one_week=$((one_day * 7))
-    logfile="/etc/catcat-os/log/last-auto-update.log"
+    local one_week log_file tmp_log _rc=0 firstboot_file
+    one_week=$((ONE_DAY * 7))
+    log_file="/etc/catcat-os/log/last-auto-update.log"
     firstboot_file="/etc/catcat-os/log/.first-boot-done"
 
-    ensure_file "${logfile}" "${firstboot_file}"
+    is_older_than "${firstboot_file}" "${one_week}" || return 1
 
+    ensure_dir "$(dirname -- "${log_file}")"
     # Auto update if system is one week old
-    if is_older_than "${logfile}" "${one_week}"; then
-        if check_network_connection; then
-            is_older_than "${firstboot_file}" "${one_week}" &&
-                notify_all "Weekly automatic update has started."
+    if [[ ! -f "${log_file}" ]] || is_older_than "${log_file}" "${one_week}"; then
+        tmp_log="$(mktemp)" || return 1
+        notify_all "Weekly automatic update has started."
 
-            date "+%a %b %d %H:%M:%S %Y" > "${logfile}"
+        [[ -n "${BUILD_EPOCH}" ]] || err "BUILD_EPOCH is not set"
+        {
+            date "+%a %b %d %H:%M:%S %Y" || true
+            if [[ "${BUILD_EPOCH:-}" =~ ^[0-9]+$ ]] &&
+               (( BUILD_EPOCH < EPOCHSECONDS - one_week )); then
+                /usr/bin/update          || _rc=1
+            fi
+            /usr/bin/update extra        || _rc=1
+        } > "${tmp_log}" 2>&1
 
-            /usr/bin/update extra >> "${logfile}"
-
-            [[ ${BUILD_EPOCH} -lt $(( EPOCHSECONDS - one_week )) ]] &&
-                 /usr/bin/update >> "${logfile}"
-
-            is_older_than "${firstboot_file}" "${one_week}" &&
-                notify_all "Weekly automatic update is done."
+        if [[ ${_rc} -eq 1 ]]; then
+            rm -f -- "${tmp_log}"
+            return 1
         fi
+
+        cat "${tmp_log}" > "${log_file}"
+        rm -f -- "${tmp_log}"
+
+        notify_all "Weekly automatic update is done."
     fi
 }
 
+if ! check_network_connection; then
+    # Exit when network is offline
+    #log "WARN" "Network is offline. Exiting updater."
+    exit 0
+fi
 
 allowed_connection_file="/etc/catcat-os/auto_update_on_connection"
-
 ensure_file "${allowed_connection_file}"
 
 readarray -t connection_list < "${allowed_connection_file}"
-
 if [[ ${#connection_list[@]} -gt 0 ]]; then
     for conn in "${connection_list[@]}"; do
         if on_connection "${conn}"; then
-            log "INFO" "Network is active: ${conn}"
+            log "INFO" "Network is online: ${conn}"
             log "INFO" "Performing updates"
             update_cmd
+            break
         else
-            log "INFO" "Network is not active: ${conn}"
+            log "INFO" "Network is not online: ${conn}"
             log "INFO" "Skipping updates"
             continue
         fi
@@ -123,3 +157,8 @@ if [[ ${#connection_list[@]} -gt 0 ]]; then
 else
     update_cmd
 fi
+
+##########################################################################################
+# Additional updates
+refresh_appstream
+update_flatpak_apps

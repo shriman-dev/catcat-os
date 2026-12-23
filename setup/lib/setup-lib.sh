@@ -3,20 +3,20 @@ source "${BUILD_SETUP_DIR}/lib/bash-lib.sh"
 
 setup_heading() {
     local heading="${1}"
-    symmetric_heading "${heading}" "=" "100" "bold"
+    symmetric_heading "${heading}" "=" "" "bold"
 }
 
 run_step() {
     local color="${1}" heading="${2}" run_script=("${3}"); shift 3
     local args=("$@")
 
-    enclosed_heading "${STAGE:-}${heading}" "=" "100" "${color}"
+    enclosed_heading "${STAGE:-}${heading}" "=" "" "${color}"
 
     [[ ${#args[@]} -eq 0 ]] || run_script+=("$@")
 
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     "${run_script[@]}"
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
 }
 
 enable_rpm_repos() {
@@ -36,7 +36,9 @@ enable_rpm_repos() {
 
     # Terra Repo
     if [[ ! -f "/etc/yum.repos.d/terra.repo" ]]; then
-        dnf5 -y install --nogpgcheck --repofrompath \
+        dnf5 -y install \
+                --setopt=terra.skip_if_unavailable=False \
+                --nogpgcheck --repofrompath \
                 'terra,https://repos.fyralabs.com/terra$releasever' \
                 terra-release{,-extras,-mesa} terra-gpg-keys
 #        dnf5 -y install --nogpgcheck --repofrompath \
@@ -45,17 +47,6 @@ enable_rpm_repos() {
         dnf5 -y config-manager setopt "terra*.enabled=0"
         dnf5 -y config-manager setopt \
                 "*terra*.exclude=nerd-fonts topgrade scx-* python3-protobuf zlib-devel"
-    fi
-
-    # NVIDIA Repos
-    if [[ ! -f "/etc/yum.repos.d/fedora-nvidia.repo" ]]; then
-        dnf5 -y config-manager addrepo \
-             --from-repofile="https://negativo17.org/repos/fedora-nvidia.repo"
-        dnf5 -y config-manager addrepo \
-             --from-repofile="https://nvidia.github.io/libnvidia-container/stable/rpm/nvidia-container-toolkit.repo"
-        dnf5 -y config-manager setopt fedora-nvidia.enabled=0
-        dnf5 -y config-manager setopt nvidia-container-toolkit.enabled=0
-        dnf5 -y config-manager setopt nvidia-container-toolkit.gpgcheck=1
     fi
 
     # Negativo17 Multimedia Repo
@@ -70,9 +61,21 @@ enable_rpm_repos() {
 #    dnf5 -y install \
 #    https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm \
 #    https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$(rpm -E %fedora).noarch.rpm
+
+    # NVIDIA Repos
+    if [[ ! -f "/etc/yum.repos.d/fedora-nvidia.repo" ]]; then
+        dnf5 -y config-manager addrepo \
+             --from-repofile="https://negativo17.org/repos/fedora-nvidia.repo"
+        dnf5 -y config-manager addrepo \
+             --from-repofile="https://nvidia.github.io/libnvidia-container/stable/rpm/nvidia-container-toolkit.repo"
+        dnf5 -y config-manager setopt fedora-nvidia.enabled=0
+        dnf5 -y config-manager setopt nvidia-container-toolkit.enabled=0
+        dnf5 -y config-manager setopt nvidia-container-toolkit.gpgcheck=1
+    fi
+
     log "INFO" "Setting metalinks in RPM repos to use HTTPS protocol"
     for dnf_repo in /etc/yum.repos.d/*.repo; do
-        grep -E '^metalink=.*metalink\?protocol=https&' "${dnf_repo}" ||
+        grep -E -- '^metalink=.*metalink\?protocol=https&' "${dnf_repo}" ||
             sed -i 's/metalink?/metalink?protocol=https\&/g' "${dnf_repo}"
     done
 }
@@ -106,16 +109,16 @@ rpm_repos() {
     case "${action}" in
         enable)
             log "INFO" "Adding extra RPM repos"
-            { brief_trace; } 2>/dev/null
+            { toggle_trace; } 2>/dev/null
             enable_rpm_repos
-            { brief_trace; } 2>/dev/null
+            { toggle_trace; } 2>/dev/null
             log "INFO" "Added extra repos"
             ;;
         disable)
             log "INFO" "Disabling repos no longer needed"
-            { brief_trace; } 2>/dev/null
+            { toggle_trace; } 2>/dev/null
             disable_rpm_repos
-            { brief_trace; } 2>/dev/null
+            { toggle_trace; } 2>/dev/null
             log "INFO" "Disabled unneeded repos"
             ;;
         *) die "Unknown argument: ${action}"
@@ -160,23 +163,24 @@ dnf_action() {
 
     [[ ! " ${dnf_cmd[*]} " =~ " ${operation} " ]] && dnf_cmd+=("${operation}")
 
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     "${dnf_cmd[@]}" "$@"
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
 }
 
 # Download remote RPMs to cache
 rpm_dl() {
     local rpm_archive="${BUILD_CACHE_DIR}/rpm/${1}.rpm" rpm_url
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
+    ensure_dir "$(dirname -- "${rpm_archive}")"
     if [[ ! -f "${rpm_archive}" ]]; then
         rpm_url="$(get_ghpkg_url "${2}" "${3}" "${4:-}")"
-        get_file "${rpm_archive}" "${rpm_url}"
+        oget "${rpm_archive}" "${rpm_url}"
         echo "${rpm_archive}"
     else
         echo "${rpm_archive}"
     fi
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
 }
 
 # shellcheck disable=SC2153
@@ -200,23 +204,34 @@ pkgs_install() {
     fi
     if [[ ${#external_pkgs[@]} -ne 0 ]]; then
         log "INFO" "Installing ${pkgs_type^} External Package(s)"
-        { brief_trace; } 2>/dev/null
+        { toggle_trace; } 2>/dev/null
         "${BUILD_SETUP_DIR}/shared/pkgs-external.sh" "${external_pkgs[@]}"
-        { brief_trace; } 2>/dev/null
+        { toggle_trace; } 2>/dev/null
     fi
     log "INFO" "${pkgs_type^} package(s) installed successfully"
 }
 
+# Customize chunkah layers
+# See: https://github.com/coreos/chunkah#customizing-the-layers
+assign_chunk() {
+    local component="$1" interval="$2" path
+    shift 2
+    for path in "$@"; do
+        if [[ -e "${path}" && ! -L "${path}" ]]; then
+            setfattr -n user.component -v "${component}" "${path}"
+            setfattr -n user.update-interval -v "${interval}" "${path}"
+        fi
+    done
+}
+
 kernel_add() {
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     "${BUILD_SETUP_DIR}/shared/pkgs-kernel.sh"
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
 }
 
 pkgs_hwaccel() {
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     "${BUILD_SETUP_DIR}/shared/pkgs-hwaccel.sh"
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
 }
-
-

@@ -1,19 +1,29 @@
 #!/usr/bin/bash
 source /usr/lib/catcat-os/bash-lib.sh
-one_day=86400
-four_days=$((one_day * 4))
-blocklist_autoupdate_log="/etc/catcat-os/log/auto-dns-blocklist-update.log"
 
-ensure_file "${blocklist_autoupdate_log}"
+ONE_DAY=86400
+four_days=$((ONE_DAY * 4))
+log_file="/etc/catcat-os/log/auto-dns-blocklist-update.log"
+_rc=0
 
-if is_older_than "${blocklist_autoupdate_log}" "${four_days}"; then
-    if check_network_connection; then
-        date "+%a %b %d %H:%M:%S %Y" > "${blocklist_autoupdate_log}"
-        localdnsctl -v --update | tee -a "${blocklist_autoupdate_log}"
-        localdnsctl -v --restart | tee -a "${blocklist_autoupdate_log}"
+# Exit when network is offline
+check_network_connection || exit 0
+
+ensure_dir "$(dirname -- "${log_file}")"
+
+if [[ ! -f "${log_file}" ]] || is_older_than "${log_file}" "${four_days}"; then
+    tmp_log="$(mktemp)" || exit 1
+    {
+        date "+%a %b %d %H:%M:%S %Y" || true
+        localdnsctl -v --update      || _rc=1
+        localdnsctl -v --restart     || _rc=1
+    } > "${tmp_log}" 2>&1
+
+    if [[ ${_rc} -eq 1 ]]; then
+        rm -f -- "${tmp_log}"
+        exit 1
     fi
-else
-    log "INFO" "Nothing to do."
-    #log "INFO" "DNS blocklist updates after every $((four_days / 86400)) days."
-    #log "INFO" "Use 'localdnsctl' command to update DNS blocklist manually."
+
+    cat "${tmp_log}" > "${log_file}"
+    rm -f -- "${tmp_log}"
 fi

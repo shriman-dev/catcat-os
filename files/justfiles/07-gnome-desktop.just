@@ -3,14 +3,14 @@
 toggle-gnome-extension EXTENSION_ID:
     #!/usr/bin/bash
     EXTENSION_ID={{ EXTENSION_ID }}
-    gnome-extensions $(gnome-extensions show ${EXTENSION_ID} | grep -qow 'ACTIVE' && echo "disable" || echo "enable") ${EXTENSION_ID}
+    gnome-extensions $(gnome-extensions show ${EXTENSION_ID} | grep -qow -- 'ACTIVE' &&
+        echo "disable" || echo "enable") ${EXTENSION_ID}
 
 # Restore Gnome DE settings
 [group("gnome desktop")]
 restore-gnome-de-settings:
     #!/usr/bin/bash
     source /usr/lib/catcat-os/bash-lib.sh
-    VERBOSE=
     bak_before "${HOME}/.config/dconf"
     log "INFO" "Restoring gnome settings..."
     rm -rf "${HOME}/.config/dconf"
@@ -23,7 +23,6 @@ restore-gnome-de-settings:
 restore-gnome-folders:
     #!/usr/bin/bash
     source /usr/lib/catcat-os/bash-lib.sh
-    VERBOSE=
     bak_before "${HOME}/.config/dconf"
     log "INFO" "Restoring gnome folders..."
     dconf reset -f /org/gnome/desktop/app-folders/

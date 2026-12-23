@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 log "INFO" "Copying and fetching configurations"
 SYS_CACHE="${BUILD_CACHE_DIR}/system-${IMAGE_NAME}"

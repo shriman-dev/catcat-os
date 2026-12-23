@@ -2,7 +2,7 @@
 source /usr/lib/catcat-os/bash-lib.sh
 
 runtimes() {
-    local runtimes runtime runtime_vers ver
+    local runtimes runtime runtime_vers=() ver
     runtimes=(
         "org.kde.KStyle.Kvantum"
         "org.freedesktop.Platform.VulkanLayer.vkBasalt"
@@ -96,7 +96,7 @@ remove_filesystem_access() {
         if [[ " ${FLATPAK_APPS[*]} " =~ " ${app} " && \
                 ! -f "/var/lib/flatpak/overrides/${app}" ]]; then
             metadata="/var/lib/flatpak/app/${app}/current/active/metadata"
-            permitted_filesystem="$(grep 'filesystems=' "${metadata}")" || true
+            permitted_filesystem="$(grep -- 'filesystems=' "${metadata}")" || true
             if [[ -n "${permitted_filesystem}" ]]; then
                 perms=()
                 permitted_filesystem="${permitted_filesystem#*=}"
@@ -221,7 +221,7 @@ configure_gaming_apps() {
                   --env=DXVK_ASYNC=1 \
                   com.usebottles.bottles \
                   io.github.Faugus.faugus-launcher \
-                  net.lutris.Lutri \
+                  net.lutris.Lutris \
                   com.heroicgameslauncher.hgl \
                   io.github.benjamimgois.goverlay \
                   com.valvesoftware.Steam
@@ -277,7 +277,7 @@ main() {
     # When flatpak global perms does not contain OS defaults apply them
     ensure_dir "${FL_OVERRIDES_DIR}"
     if [[ $# -eq 0 ]]; then
-        grep 'devices=.*!all' "${FL_OVERRIDES_DIR}/global" | grep 'devices=.*!kvm' ||
+        grep -- 'devices=.*!all' "${FL_OVERRIDES_DIR}/global" | grep -- 'devices=.*!kvm' ||
             apply_global_restrictions
         exit 0
     fi
@@ -326,4 +326,3 @@ main() {
 }
 
 main "$@"
-

@@ -6,7 +6,7 @@ configure-waydroid ACTION="":
     #!/usr/bin/bash
     source /usr/lib/catcat-os/bash-lib.sh
     OPTION="{{ ACTION }}"
-    VARIANT_IMAGE="$(grep 'VARIANT_ID' /usr/lib/os-release)"
+    VARIANT_IMAGE="$(grep -- 'VARIANT_ID' /usr/lib/os-release)"
     # Get current Waydroid status
     WAYDROID_STATUS_RUNNING="$(systemctl is-active waydroid-container || echo "unknown")"
     WAYDROID_STATUS="${yellow}Disabled And ${WAYDROID_STATUS_RUNNING^}${normal}"
@@ -43,18 +43,29 @@ configure-waydroid ACTION="":
             log "INFO" "This might take a bit, please be patient"
             sudo waydroid init -c 'https://ota.waydro.id/system' -v 'https://ota.waydro.id/vendor'
             sudo restorecon -R /var/lib/waydroid
-            log "INFO" "Waydroid has been initialized, please run waydroid once before you Configure Waydroid"
+            log "INFO" "Waydroid has been initialized"
+            log "INFO" "Please run waydroid once before you Configure Waydroid"
             echo ""
             ;;
         "Configure Waydroid"|config|configure)
             log "INFO" "Running Waydroid configuration helper..."
-            git clone https://github.com/ublue-os/waydroid_script.git --depth 1 /tmp/waydroid_script
-            python -m venv /tmp/waydroid_script/venv
-            source /tmp/waydroid_script/venv/bin/activate
-            sudo pip install -r /tmp/waydroid_script/requirements.txt
-            sudo /tmp/waydroid_script/main.py
+            TMP_DIR="$(mktemp -d)"
+            export UV_LINK_MODE=copy
+            sudo -v # Ask for sudo password upfront
+            git clone --depth 1 https://github.com/ublue-os/waydroid_script.git "${TMP_DIR}"
+            cd -- "${TMP_DIR}"
+            uv -q venv
+            source "${TMP_DIR}/.venv/bin/activate"
+            uv pip install -r "${TMP_DIR}/requirements.txt"
+            sudo \
+                env TMP_DIR="${TMP_DIR}" \
+                bash -c '
+                    source "${TMP_DIR}/.venv/bin/activate"
+                    python "${TMP_DIR}/main.py"
+                '
             deactivate
-            sudo rm -rf /tmp/waydroid_script
+            cd - >/dev/null
+            sudo rm -rf "${TMP_DIR}"
             echo ""
             ;;
         "Select GPU for Waydroid"|gpu|graphics-card)
@@ -79,15 +90,25 @@ configure-waydroid ACTION="":
             echo ""
             ;;
         "Install waydroid-helper app"|helper)
-            log "INFO" "Installing waydroid-helper..."
-            DIRECT_GHPKG=1
-            TMP_DIR="/tmp/extra_pkgs"
+            TMP_DIR="$(mktemp -d)"
             BIN_DIR="${HOME}/.local/bin"
-            get_ghpkg --name "waydroid-helper.AppImage" \
-                      --repo "waydroid-helper/waydroid-helper" \
-                      --regx 'x86_64\.AppImage$' \
-                      --force
+            err_cleanup() {
+                err "Installation failed: waydroid-helper"
+                bakrestore "${BIN_DIR}/waydroid-helper.AppImage" &&
+                    log "NOTE" "Restored to previous version"
+                rm -rf "${TMP_DIR}"; exit 1
+            }
+            log "INFO" "Installing waydroid-helper..."
+            trap err_cleanup INT TERM ERR
+            bakstore "${BIN_DIR}/waydroid-helper.AppImage"
+            (
+                get_ghpkg --name "waydroid-helper.AppImage" \
+                          --repo "waydroid-helper/waydroid-helper" \
+                          --regx 'x86_64\.AppImage$' \
+                          --rawbin --force
+            ) || err_cleanup
             ln -sf "${HOME}/.local/bin/waydroid-helper.AppImage" "${HOME}/Me/Desktop"
+            rm -rf "${BIN_DIR}/waydroid-helper.AppImage.bak"
             rm -rf "${TMP_DIR}"
             log "INFO" "Install complete, waydroid-helper has been added to apps grid/menu"
             echo ""

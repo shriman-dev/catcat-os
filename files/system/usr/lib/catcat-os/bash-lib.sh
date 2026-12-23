@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 SRC_DIR="$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")/bash-lib"
-QUIET=${QUIET:-false}
-VERBOSE=${VERBOSE:-2}
+: "${QUIET:=false}"
+: "${LOG_VERBOSITY:=2}" # Log verbosity level
+: "${_vb:=1}"           # Command verbosity toggle
 
 source "${SRC_DIR}/color-lib.sh"
 source "${SRC_DIR}/logging.sh"

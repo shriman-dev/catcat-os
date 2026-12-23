@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 0022
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
-LOCALNET_IP="$(hostname -I | tr ' ' '\n' | grep -E '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)')"
+LOCALNET_IP="$(hostname -I | tr ' ' '\n' | grep -E -- '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)')"
 source "$(dirname -- "${SCRIPT_DIR}")/setup/lib/bash-lib.sh"
 source "${SCRIPT_DIR}/ENVAR"
 #set -x
@@ -64,7 +64,7 @@ insecure = true" | sudo tee "${registries_confd}/localnet-registry.conf"
     reg_status="$(podman inspect -f "{{.State.Running}}" local-registry)" || true
     local_registry_dir="${LOCAL_REGISTRY_DIR:-"${HOME}/.local/share/containers/local-registry"}"
 
-    if [[ "${reg_status:-false}" == "false" ]]; then
+    if [[ "${reg_status:-"false"}" == "false" ]]; then
         log "INFO" "Running local container registry in background"
         ensure_dir "${local_registry_dir}"
         podman run --name local-registry \
@@ -76,7 +76,7 @@ insecure = true" | sudo tee "${registries_confd}/localnet-registry.conf"
                    registry:2
     fi
 }
-if [[ ${LOCAL_REGISTRY:-} -eq 1 ]]; then
+if [[ ${LOCAL_REGISTRY:-0} -eq 1 ]]; then
     local_registry
 fi
 
@@ -111,7 +111,7 @@ for IMAGE_NAME in "${BUILD_TARGETS[@]}"; do
         IMAGE_NAME="${IMAGE_NAME}-chunked"
     fi
 
-    if [[ ${LOCAL_REGISTRY:-} -eq 1 ]]; then
+    if [[ ${LOCAL_REGISTRY:-0} -eq 1 ]]; then
         builder push  --image-name "${IMAGE_NAME}" \
                       --img-flavor "${IMG_FLAVOR}" \
                       --image-tags "${DEFAULT_TAG}" \
@@ -130,4 +130,3 @@ if [[ ${#dangling_images[@]} -gt 0 ]]; then
     podman rmi --force "${dangling_images[@]}"
     log "INFO" "Removed ${#dangling_images[@]} dangling images"
 fi
-

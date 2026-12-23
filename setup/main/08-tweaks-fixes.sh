@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 # TWEAKS
 log "INFO" "Applying system tweaks"
@@ -63,7 +63,7 @@ if [[ ! -f "${dconf_profile}" ]]; then
 system-db:local
 system-db:site
 system-db:distro" > "${dconf_profile}"
-elif ! grep -xF "system-db:distro" "${dconf_profile}"; then
+elif ! grep -xF -- "system-db:distro" "${dconf_profile}"; then
     echo "system-db:distro" >> "${dconf_profile}"
 fi
 

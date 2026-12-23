@@ -3,6 +3,7 @@ set -euo pipefail
 umask 0022
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+TMP_DIR="/var/tmp"
 ARCH="${ARCH:-"x86_64"}"
 DEFAULT_TAG="${DEFAULT_TAG:-"latest"}"
 DATESTAMP="${DATESTAMP:-"$(date '+%Y%m%d')"}"
@@ -61,7 +62,7 @@ prep_metadata() {
 }
 
 sect_border() {
-    symmetric_heading "#" "#" "100" "blue" | tr ' ' '#'
+    symmetric_heading "#" "#" "" "blue" | tr ' ' '#'
 }
 
 build_image() {
@@ -93,7 +94,7 @@ build_image() {
     _cmd_test_timer_start=${EPOCHSECONDS}
     {
     cd "$(dirname -- "${SCRIPT_DIR}")"
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     podman build "${extra_opts[@]}" \
                  --pull=newer \
                  --secret "${sec_type}" \
@@ -102,7 +103,7 @@ build_image() {
                  "${BUILD_ARGS[@]}" \
                  "${build_tags[@]}" \
                  .
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     } \
     2>&1 | perl -MTime::HiRes=gettimeofday -ne '
         $|=1;
@@ -120,7 +121,8 @@ build_image() {
 }
 
 chunk_image() {
-    local chunkah_conf chunked_image chunkah_outdir="${CHUNKAH_OUTPUT_DIR:-"/var/tmp/${IMAGE_NAME}"}"
+    local chunkah_conf chunked_image
+    local chunkah_outdir="${CHUNKAH_OUTPUT_DIR:-"${TMP_DIR}/${IMAGE_NAME}"}"
     chunkah_conf="$(mktemp)"
 
     sect_border
@@ -130,7 +132,7 @@ chunk_image() {
     ensure_dir "${chunkah_outdir}" >/dev/null
 
     _cmd_test_timer_start=${EPOCHSECONDS}
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
 
     podman inspect "${IMAGE_NAME}:${DEFAULT_TAG}" > "${chunkah_conf}"
     podman run --rm \
@@ -150,7 +152,7 @@ chunk_image() {
     chunked_image="$(podman pull --policy newer "oci:${chunkah_outdir}/chunked")"
     podman tag "${chunked_image}" "${IMAGE_NAME}-chunked:${DEFAULT_TAG}"
 
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     _cmd_test_timer_end=$(cmd_test_timer)
 
     # Cleanup
@@ -166,7 +168,7 @@ chunk_image() {
 push_image() {
     # Always push image without chunked suffix
     local push_image="${IMAGE_NAME/-chunked/}" image_tags="${BUILD_TAGS:-}" tag extra_opts=()
-    digestfile="/tmp/${push_image}-digestfile"
+    digestfile="${TMP_DIR}/${push_image}-digestfile"
 
     while [[ $# -gt 0 ]]; do
         case "${1}" in
@@ -191,11 +193,13 @@ push_image() {
 
         log "INFO" "Pushing: ${push_image}:${tag}"
 
-        { brief_trace; } 2>/dev/null
+        { toggle_trace; } 2>/dev/null
+        # Use IMAGE_NAME to push in case image is chunked
+        # (push_image strips the suffix)
         podman tag "${IMAGE_NAME}:${DEFAULT_TAG}" "${image_full}"
         podman push --digestfile="${digestfile}" "${extra_opts[@]}" \
                     "${IMAGE_NAME}:${DEFAULT_TAG}" "${image_full}"
-        { brief_trace; } 2>/dev/null
+        { toggle_trace; } 2>/dev/null
 
         log "INFO" "Pushed: ${push_image}:${tag}"
     done
@@ -208,7 +212,7 @@ push_image() {
 }
 
 cosign_image() {
-    local image_full digestfile="/tmp/${IMAGE_NAME}-digestfile" digest
+    local image_full digestfile="${TMP_DIR}/${IMAGE_NAME}-digestfile" digest
 
     while [[ $# -gt 0 ]]; do
         case "${1}" in
@@ -230,13 +234,13 @@ cosign_image() {
     echo "${purple}" " Registry      - ${PROJECT_REGISTRY}${noc}"
     sect_border
 
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     COSIGN_EXPERIMENTAL=false \
     cosign sign -y \
         --new-bundle-format=false \
         --use-signing-config=false \
         --key env://COSIGN_PRIVATE_KEY "${image_full}@${digest}"
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
 
     [[ -f "${digestfile}" ]] && rm "${digestfile}"
 
@@ -276,7 +280,7 @@ build_iso() {
     # Create payload container
     if [[ -n ${payloadfile:-} ]]; then
         log "INFO" "Creating payload container"
-        { brief_trace; } 2>/dev/null
+        { toggle_trace; } 2>/dev/null
         podman build --pull=newer \
                      --cap-add sys_admin \
                      --security-opt label=disable \
@@ -285,7 +289,7 @@ build_iso() {
                      --build-arg "PROJECT_REGISTRY=${PROJECT_REGISTRY}" \
                      --build-arg "DEFAULT_TAG=${DEFAULT_TAG}" \
                      --tag "${IMAGE_NAME}-payload:${DEFAULT_TAG}"
-        { brief_trace; } 2>/dev/null
+        { toggle_trace; } 2>/dev/null
 
         # End function here with build stats when payloadonly is set
         if [[ ${payloadonly:-0} -eq 1 ]]; then
@@ -303,7 +307,7 @@ build_iso() {
 
     log "INFO" "Building ISO with reference image: ${image_full}"
     ensure_dir "${output_dir}" >/dev/null
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     podman run --rm --privileged \
                --net=host --security-opt label=type:unconfined_t \
                -v "${graphroot}:/var/lib/containers/storage" \
@@ -314,7 +318,7 @@ build_iso() {
                               --bootc-default-fs ext4 bootc-generic-iso
     mv -vf "${output_dir}"/*/*.iso \
            "${output_dir}/${IMAGE_NAME}-${MAJOR_VERSION}.${DATETIMESTAMP}.${ARCH}.iso"
-    { brief_trace; } 2>/dev/null
+    { toggle_trace; } 2>/dev/null
     _cmd_test_timer_end=$(cmd_test_timer)
 
     sect_border
@@ -390,7 +394,7 @@ gh_hook() {
                 echo "image_name=${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
                 ;;
             pre-chunk)
-                CHUNKAH_OUTPUT_DIR="$(mktemp -d ./"${IMAGE_NAME}"_chunkah_XXXXXX)"
+                CHUNKAH_OUTPUT_DIR="$(mktemp -d ./"${IMAGE_NAME}"_chunkah_XXXXXXXXXXXXXXX)"
                 ;;
             post-chunk)
                 # Add chunked image_name
@@ -433,9 +437,9 @@ exec_subcommand() {
 }
 
 main() {
-    local rem_args arg curr_cmd curr_args
+    local rem_args arg curr_cmd curr_args=()
 
-    [[ $# -eq 0 ]] && show_help
+    [[ $# -eq 0 ]] && die "No options provided" show_help
     # Iterate through all arguments and capture global flags
     rem_args=()
     while [[ $# -gt 0 ]]; do

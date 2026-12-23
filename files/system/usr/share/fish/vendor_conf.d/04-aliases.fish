@@ -49,7 +49,7 @@ alias proctree="procs --tree"
 
 if command -q yazi
     function y
-        set tmp (mktemp -t "yazi-cwd.XXXXXX")
+        set tmp (mktemp -t "yazi-cwd.XXXXXXXXXXXXXXX")
         yazi $argv --cwd-file="$tmp"
         if set cwd (command cat -- "$tmp"); and [ -n "$cwd" ]; and [ "$cwd" != "$PWD" ]
             z -- "$cwd"
@@ -70,13 +70,13 @@ if command -q distrobox
     alias dbox-expo-app="distrobox-export -a"
 
     function dbox-unexpo-app
-        distrobox-export -a $argv --delete
+        distrobox-export -a "$argv" --delete
     end
     function dbox-expo-bin
-        distrobox-export --bin $argv --export-path $HOME/.local/bin
+        distrobox-export --bin "$argv" --export-path "$HOME/.local/bin"
     end
     function dbox-unexpo-bin
-        distrobox-export --bin $argv --export-path $HOME/.local/bin --delete
+        distrobox-export --bin "$argv" --export-path "$HOME/.local/bin" --delete
     end
 end
 
@@ -119,9 +119,10 @@ if command -q nix-env
     function nix-profiled
         set custom_profiles_dir "$HOME/.local/state/nix/custom-profiles"
         set nixpkg $(echo "$argv[2]" | cut -d '.' -f 2-)
-        mkdir -p $custom_profiles_dir
-        if not ls -A1 $custom_profiles_dir | grep -oq $nixpkg
-            nix-channel --update && nix-env --profile $custom_profiles_dir/$nixpkg $argv[1] $argv[2]
+        mkdir -p "$custom_profiles_dir"
+        if not ls -A1 "$custom_profiles_dir" | grep -oq "$nixpkg"
+            nix-channel --update &&
+            nix-env --profile "$custom_profiles_dir/$nixpkg" "$argv[1]" "$argv[2]"
         end
     end
 end

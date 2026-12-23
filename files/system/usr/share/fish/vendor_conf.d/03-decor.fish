@@ -18,7 +18,7 @@ if type -q starship
     end
 
     if test -d "/usr/share/catcat-os"
-        if not diff -q "$starship_conf" "$pawship_conf" >/dev/null 2>&1
+        if test $starship_conf -nt $pawship_conf
             install -D -m 0644 "$starship_conf" "$pawship_conf"
             sed -i 's|^Fedora =.*|Fedora = ""|' "$pawship_conf"
         end
@@ -42,6 +42,12 @@ end
 if type -q zoxide
     zoxide init fish | source
     alias cd='z'
+end
+
+# LS_COLORS
+set -l _lsc_colors "$HOME/.local/share/catcat-os/LS_COLORS_DIR/catppuccin-mocha-peach"
+if test -r "$_lsc_colors"
+    set -gx LS_COLORS (string collect < "$_lsc_colors")
 end
 
 # Fzf colors

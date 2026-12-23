@@ -79,5 +79,3 @@ end
 if test -f $HOME/.fish_profile
     source $HOME/.fish_profile
 end
-
-# TODO: Replace user home path with $HOME variable

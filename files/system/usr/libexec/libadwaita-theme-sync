@@ -3,15 +3,15 @@ source /usr/lib/catcat-os/bash-lib.sh
 exit_if_root
 
 sync_libadwaita_theme() {
-    local selected_theme="${1}"
-    local previous_theme="${2}"
-    local theme_path="${3}"
+    local selected_theme="${1}" previous_theme="${2}" theme_path="${3}"
 
-    if [[ "${selected_theme}" != "${previous_theme}" ]]; then
-        ocopy "${theme_path}/gtk-4.0" "${HOME}/.config"
-    else
-        return 0
-    fi
+    ensure_dir "${theme_path}/gtk-4.0"
+
+    [[ -n "${selected_theme}" || -n "${theme_path}" ]] || return 0
+    [[ "${selected_theme}" != "${previous_theme}" ]] || return 0
+
+    ocopy "${theme_path}/gtk-4.0" "${HOME}/.config" &&
+    return 0
 }
 
 while true; do

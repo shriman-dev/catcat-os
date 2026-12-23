@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 ###########
 # Network #
 ###########
-TMP_DIR="${BUILD_CACHE_DIR}/fetched" \
-bash -x /usr/bin/localdnsctl -v --switch-backend dnsmasq --setup
+bash -xeu /usr/bin/localdnsctl -v --switch-backend dnsmasq
+LOCALDNS_CACHE="${BUILD_CACHE_DIR}/fetched/localdns" \
+bash -xeu /usr/bin/localdnsctl -v --setup store

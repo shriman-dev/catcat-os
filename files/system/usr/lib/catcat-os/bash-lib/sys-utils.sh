@@ -22,7 +22,7 @@ check_container() {
 
 run_as_users() {
     local cmd="${1}"; shift
-    local args tmp_cmd run_cmd running_user some_user_id some_user
+    local args tmp_cmd run_cmd running_users=() _id some_user _rc=0
     tmp_cmd="$(mktemp)"
     args=("$@")
 
@@ -30,53 +30,73 @@ run_as_users() {
 
     if declare -F "${cmd}" >/dev/null; then
         run_cmd="${tmp_cmd}"
-        echo -e "$(declare -f "${cmd}"); ${cmd} \"\$@\"" > "${run_cmd}"
-        chmod ${VERBOSE:+-v} 755 "${run_cmd}"
+        {
+            printf '%s\n' '#!/usr/bin/env bash'
+            printf '%s\n' 'source /usr/lib/catcat-os/bash-lib.sh'
+            declare -f "${cmd}"
+            printf '%s "$@"\n' "${cmd}"
+        } > "${run_cmd}"
+        chmod ${_vb:+-v} 755 "${run_cmd}"
     elif type -f "${cmd}" >/dev/null; then
         run_cmd="${cmd}"
     else
         die "Not an executable or a shell function: ${cmd}"
     fi
 
-    for running_user in /run/user/*; do
-        some_user_id="$(basename -- "${running_user}")"
-        some_user="$(id -un "${some_user_id}")"
+    readarray -t running_users < <(find "/run/user" -mindepth 1 -maxdepth 1 -type d)
+    for _id in "${running_users[@]}"; do
+        _id="$(basename -- "${_id}")"
+        some_user="$(id -un "${_id}")"
         if [[ ! "${some_user}" =~ ^(root|gdm)$ ]]; then
-            log "DEBUG" "Running given commancatd as user: ${some_user}"
-            sudo -u "${some_user}" bash -c 'exec "$@"' _ "${run_cmd}" "${args[@]}"
+            log "DEBUG" "Running given command as user: ${some_user}"
+            runuser -u "${some_user}" -- bash -c 'exec "$@"' _ "${run_cmd}" "${args[@]}" ||
+                { err "Command failed for user: ${some_user}"; _rc=1; }
         fi
     done
     rm -f "${tmp_cmd}"
+    return "${_rc}"
 }
 
 notify_users() {
-    local running_user some_user_id some_user
+    local running_users=() _id some_user _rc=0
     if systemctl is-active display-manager; then
-        for running_user in /run/user/*; do
-            some_user_id="$(basename -- "${running_user}")"
-            some_user="$(id -un "${some_user_id}")"
+        readarray -t running_users < <(find "/run/user" -mindepth 1 -maxdepth 1 -type d)
+        for _id in "${running_users[@]}"; do
+            _id="$(basename -- "${_id}")"
+            some_user="$(id -un "${_id}")"
             log "DEBUG" "Sending notification to user: ${some_user}"
-            sudo -u "${some_user}" \
-                    DBUS_SESSION_BUS_ADDRESS=unix:path="/run/user/${some_user_id}/bus" \
-                    notify-send -i "${1}" -a "${2}" "${3}" "${4}"
+            runuser -u "${some_user}" -- \
+                env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${_id}/bus" \
+                notify-send -i "${1}" -a "${2}" "${3}" "${4}" ||
+                    { err "Notification send failed for user: ${some_user}"; _rc=1; }
         done
     else
-        err "Notification failed: display-manager was not running"
+        err "Notification failed: display-manager was not running"; return 1
     fi
+    return "${_rc}"
 }
 
 retry_cmd() {
-    local cmd max_attempts=3 sleep_time=2 attempt=0 return_value=1
+    local cmd max_attempts=5 sleep_time=2 attempt=1 _rc=0
     cmd=("$@")
 
     [[ ${#cmd[@]} -eq 0 ]] && { err "Provide command"; return 1; }
 
     while [[ ${attempt} -le ${max_attempts} ]]; do
-        "${cmd[@]}" && return_value=0 && break
-        sleep "${sleep_time}"
+        "${cmd[@]}" && return 0
+
+        _rc=$?
         attempt=$(( attempt + 1 ))
+
+        # Do not retry if killed by signal: Ctrl-C / SIGTERM
+        if [[ ${_rc} -gt 128 ]]; then
+            return "${_rc}"
+        fi
+        if [[ ${attempt} -le ${max_attempts} ]]; then
+            sleep "${sleep_time}"
+        fi
     done
-    return "${return_value}"
+    return "${_rc}"
 }
 
 cmd_test_timer() {
@@ -101,5 +121,3 @@ _quiet_exec() {
         "${cmd[@]}"
     fi
 }
-
-

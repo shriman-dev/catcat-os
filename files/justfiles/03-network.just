@@ -108,10 +108,13 @@ toggle-iwd ACTION="":
                              "Exit Without Saving")
     fi
 
-    remove_saved_networks() {
-        nmcli -t -f NAME connection show | while read -r line; do
-            sudo nmcli connection delete "${line}"
-        done
+    remove_saved_wifi_connections() {
+        local name type
+        while IFS=':' read -r name type; do
+            [[ -n "${name}" ]] || continue
+            [[ "${type}" == "802-11-wireless" ]] || continue
+            sudo nmcli connection delete "${name}" \
+        done < <(nmcli -t -f NAME,TYPE connection show | sort -u)
     }
 
     case "${OPTION}" in
@@ -120,7 +123,7 @@ toggle-iwd ACTION="":
             sudo rm -f "${IWD_CONF}"
             sudo systemctl mask iwd.service
             sudo systemctl unmask wpa_supplicant.service
-            remove_saved_networks
+            remove_saved_wifi_connections
             echo -e "IWD is now ${yellow}Masked and Disabled${normal}."
             echo -e "Reboot required to apply changes."
             echo ""
@@ -133,7 +136,7 @@ toggle-iwd ACTION="":
                 sudo tee "${IWD_CONF}" > /dev/null
             sudo systemctl mask wpa_supplicant.service
             sudo systemctl unmask iwd.service
-            remove_saved_networks
+            remove_saved_wifi_connections
             echo -e "IWD is now ${green}Enabled${normal}"
             echo -e "Reboot required to apply changes."
             echo ""

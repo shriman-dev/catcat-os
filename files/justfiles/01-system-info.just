@@ -28,8 +28,9 @@ check-local-overrides:
     sudo diff -r \
              --suppress-common-lines \
              --color="always" \
-             --exclude "passwd*" \
-             --exclude "group*" \
+             --exclude="pki" \
+             --exclude="passwd*" \
+             --exclude="group*" \
              --exclude="subgid*" \
              --exclude="subuid*" \
              --exclude="machine-id" \
@@ -55,14 +56,17 @@ check-local-overrides:
              --exclude="public-resolvers.md*" \
              --exclude="relays.md*" \
              --exclude="domains-blocklist.*" \
-             /usr/etc /etc 2>/dev/null | sed '/Binary\ files\ /d' | \
-                rg --color=always --colors 'match:fg:yellow' --passthru 'Only in.*'
+             --exclude="cloaking-rules.*" \
+             /usr/etc /etc 2>/dev/null \
+             | sed '/Binary\ files\ /d' \
+             | rg --color=always --colors 'match:fg:yellow' --passthru 'Only in.*'
 
 # Get device info
 [group("system info")]
 device-info:
     #!/usr/bin/bash
     source /usr/lib/catcat-os/bash-lib.sh
+    sudo -v
     symmetric_heading "Detailed Sys+Hardware Information" "="
     sudo inxi --basic --expanded -xxxa --verbosity 8
 
@@ -81,18 +85,18 @@ debug-info:
     symmetric_heading "User flatpaks history" "="
     flatpak --user history
     symmetric_heading "50 System Package by Size" "="
-    sudo rpm -qa --queryformat '%10{size} - %-25{name} \t %{version} \t %{os} \n' | \
-            awk '{print $1/1024/1024 " MB", $2, $3, $4}' | sort -h | tail -n50
+    sudo rpm -qa --queryformat '%10{size} - %-25{name} \t %{version} \t %{os} \n' \
+         | awk '{print $1/1024/1024 " MB", $2, $3, $4}' | sort -h | tail -n50
     symmetric_heading "System flatpaks by Size" "="
-    sudo flatpak --system  list --columns=size,application | \
-            awk '{gsub("[^[:alnum:]]","",$1); print $1 " - " $2}' | sort -h
+    sudo flatpak --system  list --columns=size,application \
+         | awk '{gsub("[^[:alnum:]]","",$1); print $1 " - " $2}' | sort -h
     symmetric_heading "User flatpaks by Size" "="
-    flatpak --user  list --columns=size,application | \
-            awk '{gsub("[^[:alnum:]]","",$1); print $1 " - " $2}' | sort -h
+    flatpak --user  list --columns=size,application \
+         | awk '{gsub("[^[:alnum:]]","",$1); print $1 " - " $2}' | sort -h
     symmetric_heading "Recent System Events" "="
     sudo journalctl --no-pager -b -p err..alert --since "1 day ago"
     symmetric_heading "Selinux Info with Logs" "="
-    sudo ucat log-selinux
+    sudo ucat logs-selinux
     symmetric_heading "Listing Local Overrides" "="
     sudo ucat check-local-overrides
     symmetric_heading "Failed Services" "="
@@ -103,4 +107,3 @@ debug-info:
     sudo rpm-ostree status --verbose
     symmetric_heading "CatCat OS Changelog" "="
     sudo rpm-ostree db diff --changelogs
-

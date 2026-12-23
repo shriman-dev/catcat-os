@@ -1,11 +1,17 @@
 #!/usr/bin/bash
 source /usr/lib/catcat-os/bash-lib.sh
 # Default values
-VERBOSE=
-TMP_DIR="${TMP_DIR:-"/tmp/localdns-blocklist"}"
-LOCALDNS_DATAD="${LOCALDNS_DATAD:-"/usr/share/catcat-os/localdns.d"}"
-LOCALDNS_CONFD="${LOCALDNS_CONFD:-"/etc/catcat-os/localdns.d"}"
+LOG_VERBOSITY=1
+_vb=
+
+LOCALDNS_DATAD="/usr/share/catcat-os/localdns.d"
+LOCALDNS_CONFD="/etc/catcat-os/localdns.d"
 LOCALDNS_CONF="${LOCALDNS_CONFD}/config.json"
+LOCALDNS_CONF_DEFAULT='{
+  "backend_type": "dnscrypt",
+  "log_retention": "3 months"
+}'
+
 DNSCRYPT_CONFD='/etc/dnscrypt-proxy'
 DNSMASQ_CONFD='/etc/dnsmasq.d'
 DNSCRYPT_LOGD='/var/log/dnscrypt-proxy'
@@ -25,109 +31,164 @@ rc-manager=file
 servers=127.0.0.1,::1'
 
 write_config() {
-    local key="${1}" value="${2}"
-    local tmpfile="/tmp/localdns-config.tmp"
+    local key="${1}" value="${2}" tmpfile
 
-    jq --arg k "${key}" \
-       --arg v "${value}" \
-       '.[$k] = $v' \
-       "${LOCALDNS_CONF}" > "${tmpfile}"
+    ensure_dir "${LOCALDNS_CONFD}"
+    tmpfile="$(mktemp "${LOCALDNS_CONF}.XXXXXXXXXXXXXXX")"
 
-    mv ${VERBOSE:+-v} -f "${tmpfile}" "${LOCALDNS_CONF}"
+    [[ ! -f "${LOCALDNS_CONF}" ]] && {
+        cat > "${LOCALDNS_CONF}" <<< "${LOCALDNS_CONF_DEFAULT}" ||
+            die "Failed to write default config"
+    }
+
+    {
+        jq --arg k "${key}" \
+           --arg v "${value}" \
+           '.[$k] = $v' \
+           "${LOCALDNS_CONF}" > "${tmpfile}" &&
+        chmod ${_vb:+-v} 640 "${tmpfile}" &&
+        mv ${_vb:+-v} -f -- "${tmpfile}" "${LOCALDNS_CONF}"
+    } || { rm -f "${tmpfile}"; die "Failed to write config"; }
 }
 
 load_config() {
     [[ -f "${LOCALDNS_CONF}" ]] || return 0
-    local key value
 
-    jq -r 'to_entries[] | "\(.key)=\(.value)"' "${LOCALDNS_CONF}" | \
-    while IFS="=" read -r key value; do
-        if [[ -v "${key^^}" ]]; then
-            declare "${key^^}"="${value}"
-        fi
-    done
+    local key val cfg
+    cfg=$(jq -r 'to_entries[] | "\(.key)=\(.value)"' "${LOCALDNS_CONF}") ||
+            die "Bad config: ${LOCALDNS_CONF}"
+
+    [[ -n "${cfg}" ]] || return 1
+
+    while IFS='=' read -r key val; do
+        case "${key}" in
+            backend_type)
+                [[ "${val:-}" =~ ^(dnsmasq|dnscrypt)$ ]] ||
+                    die "Bad backend_type, must be dnsmasq|dnscrypt"
+                BACKEND_TYPE="${val}"
+                ;;
+            log_retention)
+                [[ "${val:-}" =~ ^([1-9][0-9]?|0[1-9])\ ((day|week|month|year)s?)$ ]] ||
+                    die "Bad log_retention, invalid value: ${val}"
+                LOG_RETENTION="${val}"
+                ;;
+            *)
+                err "Bad config: ${key}=${val}"
+                return 1
+                ;;
+        esac
+    done <<< "${cfg}"
 }
 
-toggle_localdns() {
-    local action="${1}" backend_service other_service force_now
-    force_now=("--force" "--now")
+setup_localdns() {
+    local mode="${1}" src_file dst_file tmp_dir
+    local blocklist_archive store_dir store_archive
+    tmp_dir="$(mktemp -d)"
+    [[ -n "${LOCALDNS_CACHE}" ]] && tmp_dir="${LOCALDNS_CACHE}/setup"
 
-    die_msg() { die "Failed to ${action} LocalDNS services"; }
-    nm_restart() {
-        # Always remove resolv.conf to prevent DNS leaks
-        # (NM recreates it when restarted with override dns server)
-        rm ${VERBOSE:+-v} -f /etc/resolv.conf 2>/dev/null || true
-        systemctl daemon-reload && systemctl restart NetworkManager.service
-    }
-
+    log "INFO" "Starting LocalDNS setup..."
     case "${BACKEND_TYPE}" in
         dnscrypt)
-            backend_service="dnscrypt-proxy.service"
-            other_service="dnsmasq.service"
+            src_file="domains-filtered-subdomains"
+            dst_file="${DNSCRYPT_CONFD}/domains-blocklist.txt"
+            blocklist_archive="${DNS_BLOCKLIST_REPO}/domains.d/${src_file}.tar.zst"
             ;;
         dnsmasq)
-            backend_service="dnsmasq.service"
-            other_service="dnscrypt-proxy.service"
+            src_file="blocklist.conf"
+            dst_file="${DNSMASQ_CONFD}/domains-blocklist.conf"
+            blocklist_archive="${DNS_BLOCKLIST_REPO}/dnsmasq.d/${src_file}.tar.zst"
             ;;
         *)  die "Unknown argument: ${BACKEND_TYPE}";;
     esac
 
-    # Behavior inside ostree build env
-    if [[ -d "${LOCALDNS_DATAD}" && -w "${LOCALDNS_DATAD}" ]]; then
-        log "INFO" "Operating inside ostree build env..."
-        # Do not force now action when inside build env
-        force_now=()
-        # Disable Network Manager restart
-        nm_restart() { true; }
-    else
-        # Normal behavior
-        # Ensure NM dns server override conf
-        ensure_dir "$(dirname -- "${NM_OVERRIDE_CONF}")"
-        if [[ ! -f "${NM_OVERRIDE_CONF}" ]]; then
-            printf "%s\n" "${NM_LOCALDNS_OVERRIDE}" > "${NM_OVERRIDE_CONF}" || die_msg
+    ensure_dir "${LOCALDNS_CONFD}" "${tmp_dir}"
+    check_file_presence "/etc/dnsmasq.conf" \
+                        "${DNSCRYPT_CONFD}/dnscrypt-proxy.toml" \
+                        "${DNSMASQ_CONFD}/defaults.conf" \
+                        "${DNSMASQ_CONFD}/dns-defaults.conf"
+
+    store_dir="${LOCALDNS_DATAD}/${BACKEND_TYPE}"
+    store_archive="${store_dir}/$(basename -- "${blocklist_archive}")"
+    # Store blocklist
+    if [[ "${mode}" == "store" ]]; then
+        # Clear anything inside LOCALDNS_DATAD
+        # For configured backend's blocklist archive to be added
+        [[ -d "${LOCALDNS_DATAD}" ]] &&
+            find "${LOCALDNS_DATAD}" \
+                -mindepth 1 -maxdepth 1 \
+                -exec rm ${_vb:+-v} -rf -- {} +
+
+        # Disable and mask systemd-resolved
+        systemctl disable systemd-resolved.service || err "systemd-resolved"
+        systemctl mask systemd-resolved.service || err "systemd-resolved"
+
+        ensure_dir "${store_dir}"
+
+        # Ensure dnsmasq is configured to read DNSMASQ_CONFD
+        if ! grep -qxF -- "conf-dir=${DNSMASQ_CONFD}/,*.conf" /etc/dnsmasq.conf; then
+            echo "conf-dir=${DNSMASQ_CONFD}/,*.conf" >> /etc/dnsmasq.conf ||
+            die "Failed to configure dnsmasq.conf"
         fi
-        # Ensure blocklists so backend service does not fail to start
-        ensure_file "${DNSCRYPT_CONFD}/domains-blocklist.txt" \
-                    "${DNSMASQ_CONFD}/domains-blocklist.conf"
+
+        toggle_localdns enable
+
+        # Check if blocklist archive is cached
+        if [[ ! -f "${tmp_dir}/${src_file}.tar.zst" ]]; then
+            oget "${tmp_dir}/${src_file}.tar.zst" "${blocklist_archive}" ||
+                die "Failed to download blocklist"
+        else
+            log "NOTE" "Blocklist archive is cached"
+        fi
+        split -dC 5M "${tmp_dir}/${src_file}.tar.zst" "${store_archive}" ||
+            die "Failed to split blocklist"
     fi
 
-    # Disable other backend beforehand
-    systemctl -q is-enabled "${other_service}" &&
-        { systemctl disable "${force_now[@]}" "${other_service}" || die_msg; }
+    # Retore blocklist
+    if [[ "${mode}" == "restore" ]]; then
+        [[ ! -d "/var/log/dnscrypt-proxy" || ! -d "/var/cache/dnscrypt-proxy" ]] && {
+            ensure_dir "/var/log/dnscrypt-proxy" "/var/cache/dnscrypt-proxy"
+            chmod ${_vb:+-v} 700 "/var/log/dnscrypt-proxy" "/var/cache/dnscrypt-proxy"
+        }
 
-    case "${action}" in
-        enable)
-            log "INFO" "Enabling LocalDNS..."
-            systemctl enable "${force_now[@]}" \
-                      "${backend_service}" \
-                      dns-blocklist-updater.timer || die_msg
-            nm_restart || die_msg
-            ;;
-        disable)
-            log "INFO" "Disabling LocalDNS..."
-            rm ${VERBOSE:+-v} -f "${NM_OVERRIDE_CONF}" || die_msg
-            systemctl disable "${force_now[@]}" \
-                      "${backend_service}" \
-                      dns-blocklist-updater.timer || die_msg
-            nm_restart || die_msg
-            ;;
-        restart)
-            log "INFO" "Restarting LocalDNS services..."
-            systemctl restart "${backend_service}" || die_msg
-            ;;
-        *)
-            die "Invalid service action. Use 'enable', 'disable', or 'restart'"
-            ;;
-    esac
-    log "INFO" "Operation completed successfully"
+        if [[ ! -f "${dst_file}" || ! -s "${dst_file}" ]]; then
+            {
+                local archive_parts
+                readarray -t archive_parts < \
+                    <(find "${store_dir}" -type f -name '*.tar.*' | sort -n)
+
+                cat "${archive_parts[@]}" | tar -C "${tmp_dir}"/ --zstd -xvf - &&
+                cp ${_vb:+-v} -f -- "${tmp_dir}/${src_file}" "${dst_file}"
+            } || {
+                rm ${_vb:+-v} -rf "${tmp_dir}"
+                die "Failed to place stored blocklist archive"
+            }
+            {
+                rm ${_vb:+-v} -f /etc/resolv.conf &&
+                toggle_localdns restart &&
+                systemctl restart NetworkManager.service
+            } || err "Failed to initiate localdns"
+            restorecon -vR "${DNSMASQ_CONFD}"/ || err "restorecon failed"
+        fi
+    fi
+    # Do not remove tmp_dir when cache is enabled
+    [[ -n "${LOCALDNS_CACHE}" ]] || rm ${_vb:+-v} -rf "${tmp_dir}"
+    log "INFO" "LocalDNS setup done"
 }
 
 update_blocklist() {
-    local src_file dst_file blocklist_archive
+    local src_file dst_file blocklist_archive tmp_dir
+    local lock_file="/run/localdns/blocklist-update.lock"
+
+    # Prevent multiple instances
+    ensure_dir "$(dirname -- "${lock_file}")"
+    exec 222>"${lock_file}"
+    flock -n 222 || {
+        log "INFO" "Blocklist update is already running. Exiting."
+        return 0
+    }
+
     log "INFO" "Updating LocalDNS blocklist (Backend: ${BACKEND_TYPE})"
-
-    ensure_dir "${TMP_DIR}"
-
+    tmp_dir="$(mktemp -d)"
     case "${BACKEND_TYPE}" in
         dnscrypt)
             src_file="domains-filtered-subdomains"
@@ -143,19 +204,96 @@ update_blocklist() {
     esac
 
     log "INFO" "Downloading blocklist..."
-    get_file "${TMP_DIR}/${src_file}.tar.zst" "${blocklist_archive}" ||
+    oget "${tmp_dir}/${src_file}.tar.zst" "${blocklist_archive}" ||
         die "Failed to download blocklist"
 
     log "INFO" "Extracting blocklist..."
-    unarchive "${TMP_DIR}/${src_file}.tar.zst" "${TMP_DIR}" ||
+    unarchive "${tmp_dir}/${src_file}.tar.zst" "${tmp_dir}" ||
         die "Failed to extract blocklist"
 
-    cp ${VERBOSE:+-v} -f "${TMP_DIR}/${src_file}" "${dst_file}" ||
+    cp ${_vb:+-v} -f "${tmp_dir}/${src_file}" "${dst_file}" ||
         die "Failed to update blocklist"
-    rm -rf "${TMP_DIR}"
+    rm -rf -- "${tmp_dir}"
 
     toggle_localdns restart
     log "INFO" "Blocklist update completed successfully"
+}
+
+toggle_localdns() {
+    local action="${1}" backend_service other_backend ostree_build=0
+
+    die_msg() { die "Failed to ${action} LocalDNS services"; }
+    nm_restart() {
+        # Always remove resolv.conf to prevent DNS leaks
+        # (NM recreates it when restarted with override dns server)
+        rm ${_vb:+-v} -f -- /etc/resolv.conf || true
+        systemctl daemon-reload && systemctl restart NetworkManager.service
+    }
+
+    case "${BACKEND_TYPE}" in
+        dnscrypt)
+            backend_service="dnscrypt-proxy.service"
+            other_backend="dnsmasq.service"
+            ;;
+        dnsmasq)
+            backend_service="dnsmasq.service"
+            other_backend="dnscrypt-proxy.service"
+            ;;
+        *)  die "Unknown argument: ${BACKEND_TYPE}";;
+    esac
+
+    ensure_dir  "${DNSCRYPT_CONFD}" "${DNSMASQ_CONFD}"
+    ensure_file "${DNSCRYPT_CONFD}/domains-blocklist.txt" \
+                "${DNSMASQ_CONFD}/domains-blocklist.conf"
+
+    # To set behavior inside ostree build env
+    [[ -d "/sysroot/ostree" && -f "/run/.containerenv" ]] && ostree_build=1
+
+    # Disable other backend beforehand
+    if systemctl is-enabled --quiet "${other_backend}"; then
+        [[ ${ostree_build} -eq 0 ]] &&
+        systemctl stop "${other_backend}"
+        systemctl disable "${other_backend}" || die_msg
+    fi
+
+    case "${action}" in
+        enable)
+            log "INFO" "Enabling LocalDNS..."
+            systemctl enable "${backend_service}" dns-blocklist-updater.timer || die_msg
+            if [[ ${ostree_build} -eq 0 ]]; then
+                # Ensure NM dns server override conf
+                ensure_dir "$(dirname -- "${NM_OVERRIDE_CONF}")"
+                [[ ! -f "${NM_OVERRIDE_CONF}" ]] &&
+                    { cat > "${NM_OVERRIDE_CONF}" <<< "${NM_LOCALDNS_OVERRIDE}" || die_msg; }
+
+                systemctl start "${backend_service}" dns-blocklist-updater.timer
+                systemctl is-active --quiet "${backend_service}" || die_msg
+                nm_restart || die_msg
+            fi
+            ;;
+        disable)
+            log "INFO" "Disabling LocalDNS..."
+            systemctl disable "${backend_service}" dns-blocklist-updater.timer || die_msg
+            if [[ ${ostree_build} -eq 0 ]]; then
+                systemctl stop "${backend_service}" dns-blocklist-updater.timer
+                rm ${_vb:+-v} -f -- "${NM_OVERRIDE_CONF}" || die_msg
+                nm_restart || die_msg
+                systemctl is-active --quiet "${backend_service}" && die_msg
+            fi
+            ;;
+        restart)
+            [[ ${ostree_build} -eq 0 ]] ||
+                die "Restart does not work inside ostree build environment"
+            log "INFO" "Restarting LocalDNS services..."
+            systemctl is-enabled --quiet "${backend_service}" || die_msg
+            systemctl restart "${backend_service}" || die_msg
+            systemctl is-active --quiet "${backend_service}" || die_msg
+            ;;
+        *)
+            die "Invalid service action. Use 'enable', 'disable', or 'restart'"
+            ;;
+    esac
+    log "INFO" "Operation completed successfully"
 }
 
 switch_backend() {
@@ -165,8 +303,10 @@ switch_backend() {
     case "${backend,,}" in
         dnscrypt|dnsmasq)
             BACKEND_TYPE="${backend,,}"
-            [[ -f "${LOCALDNS_CONF}" ]] &&
-                write_config "backend_type" "${BACKEND_TYPE}"
+            write_config "backend_type" "${BACKEND_TYPE}"
+
+            toggle_localdns enable
+
             log "INFO" "Switched to ${BACKEND_TYPE} backend"
             log "INFO" "Update blocklist to make changes take effect"
             ;;
@@ -178,236 +318,157 @@ switch_backend() {
 
 # Log functions
 clean_old_logs() {
-    if [[ -n "$*" ]]; then
-        local input="$*"
-        local digits="${input//[^0-9]/}"
-        if [[ "${input}" =~ ^[[:alnum:][:space:]]+$ && "${digits}" =~ ^[0-9]{1,2}$ ]]; then
-            LOG_RETENTION="${input}"
-            [[ -f "${LOCALDNS_CONF}" ]] &&
-                write_config "log_retention" "${LOG_RETENTION}"
-        else
-            die "Invalid input for log_retention"
-        fi
+    local formatted_date backend_log=() line
+
+    if [[ -n "${1:-}" && -f "${LOCALDNS_CONF}" ]]; then
+        LOG_RETENTION="${1}"
+        write_config "log_retention" "${1}"
     fi
-
-    log "INFO" "Cleaning logs older than ${LOG_RETENTION}"
-
-    local dnscrypt_date_format dnsmasq_date_format date_format log_file line
-    dnscrypt_date_format="$(date -d "-${LOG_RETENTION}" '+%Y-%m-%d')"
-    dnsmasq_date_format="$(date -d "-${LOG_RETENTION}" '+%b %d')"
-
-    [[ -z "${dnscrypt_date_format}" || -z "${dnsmasq_date_format}" ]] &&
-        die "Could not parse date with LOG_RETENTION='${LOG_RETENTION}'"
-
-    # Clean logs
-    for log_file in "${DNSMASQ_LOGD}/dnsmasq.log" "${DNSCRYPT_LOGD}"/*.log; do
-        if [[ -f "${log_file}" ]]; then
-            if [[ ${log_file} == *"${DNSCRYPT_LOGD}"* ]]; then
-                date_format="${dnscrypt_date_format}"
-            else
-                date_format="${dnsmasq_date_format}"
-            fi
-
-            line=$(rg -n "${date_format}" "${log_file}" | cut -d: -f1 | tail -n1)
-            log "DEBUG" "Clean logs before '${date_format}' in log file: ${log_file}"
-            log "DEBUG" "From line: ${line:-0}"
-            if [[ -n "${line}" ]]; then
-                sed -i "1,${line} d" "${log_file}" || die "Log cleanup failed: ${log_file}"
-            else
-                log "DEBUG" "No logs before '${date_format}' in log file: ${log_file}"
-            fi
-        fi
-    done
-
-    log "INFO" "Log cleanup completed"
-}
-
-setup_localdns() {
-    local src_file dst_file blocklist_archive
-    local store_dir store_archive
-
-    log "INFO" "Starting LocalDNS setup..."
 
     case "${BACKEND_TYPE}" in
         dnscrypt)
-            src_file="domains-filtered-subdomains"
-            dst_file="${DNSCRYPT_CONFD}/domains-blocklist.txt"
-            blocklist_archive="${DNS_BLOCKLIST_REPO}/domains.d/${src_file}.tar.zst"
+            formatted_date="$(date -d "-${LOG_RETENTION}" '+%Y-%m-%d')"
+            readarray -t backend_log < <(find "${DNSCRYPT_LOGD}" -maxdepth 1 -type f -name '*.log')
             ;;
         dnsmasq)
-            src_file="blocklist.conf"
-            dst_file="${DNSMASQ_CONFD}/domains-blocklist.conf"
-            blocklist_archive="${DNS_BLOCKLIST_REPO}/dnsmasq.d/${src_file}.tar.zst"
+            formatted_date="$(date -d "-${LOG_RETENTION}" '+%b %d')"
+            backend_log=("${DNSMASQ_LOGD}/dnsmasq.log")
             ;;
         *)  die "Unknown argument: ${BACKEND_TYPE}";;
     esac
 
-    ensure_dir "${LOCALDNS_CONFD}" "${TMP_DIR}"
-    check_file_presence "${DNSCRYPT_CONFD}/dnscrypt-proxy.toml" \
-                       "${DNSMASQ_CONFD}/defaults.conf" \
-                       "${DNSMASQ_CONFD}/dns-defaults.conf"
+    [[ -z "${formatted_date}" ]] &&
+        die "Could not parse date with LOG_RETENTION='${LOG_RETENTION}'"
 
-    # Store blocklist
-    store_dir="${LOCALDNS_DATAD}/${BACKEND_TYPE}"
-    store_archive="${store_dir}/$(basename -- "${blocklist_archive}")"
-    if [[ ! -d "${store_dir}" && -w "/usr/share" ]]; then
-        # Clear anything inside LOCALDNS_DATAD
-        # For configured backend's blocklist archive to be added
-        [[ -d "${LOCALDNS_DATAD}" ]] && rm -rvf "${LOCALDNS_DATAD:?}"/*
-
-        ensure_dir "${store_dir}"
-        # Disable and mask systemd-resolved
-        systemctl disable systemd-resolved.service || err "systemd-resolved"
-        systemctl mask systemd-resolved.service || err "systemd-resolved"
-        # Ensure dnsmasq is configured to read DNSMASQ_CONFD
-        grep -qxF "conf-dir=${DNSMASQ_CONFD}/,*.conf" /etc/dnsmasq.conf ||
-            { echo "conf-dir=${DNSMASQ_CONFD}/,*.conf" >> /etc/dnsmasq.conf ||
-                die "Failed to configure dnsmasq.conf"; }
-
-        toggle_localdns enable
-
-        # Check if blocklist archive is cached
-        if [[ ! -f "${TMP_DIR}/${src_file}.tar.zst" ]]; then
-            get_file "${TMP_DIR}/${src_file}.tar.zst" "${blocklist_archive}" ||
-                die "Failed to download blocklist"
-        else
-            log "NOTE" "Blocklist archive is cached"
+    # Clean logs
+    log "INFO" "Cleaning logs older than ${LOG_RETENTION}"
+    for log_file in "${backend_log[@]}"; do
+        if [[ -f "${log_file}" ]]; then
+            line=$(rg -nF -m1 -- "${formatted_date}" "${log_file}" | cut -d: -f1)
+            line=$((line - 1))
+            log "DEBUG" "Clean logs before '${formatted_date}' in log file: ${log_file}"
+            log "DEBUG" "From line: ${line:-0}"
+            if [[ "${line}" =~ ^[0-9]+$ && ${line} -gt 1 ]]; then
+                sed -i "1,${line} d" "${log_file}" || die "Log cleanup failed: ${log_file}"
+            else
+                log "DEBUG" "No logs before '${formatted_date}' in log file: ${log_file}"
+            fi
         fi
-        split -dC 5M "${TMP_DIR}/${src_file}.tar.zst" "${store_archive}" ||
-            die "Failed to split blocklist"
-    fi
-
-    # Retore blocklist
-    if [[ -d "${store_dir}" && ! -w "${store_dir}" ]]; then
-        [[ ! -d "/var/log/dnscrypt-proxy" || ! -d "/var/cache/dnscrypt-proxy" ]] && {
-            ensure_dir "/var/log/dnscrypt-proxy" "/var/cache/dnscrypt-proxy"
-            chmod -v 700 "/var/log/dnscrypt-proxy" "/var/cache/dnscrypt-proxy"
-        }
-
-        if [[ ! -f "${dst_file}" ]]; then
-            { cat "${store_archive}"* | tar -C "${TMP_DIR}"/ --zstd -xvf - &&
-                cp ${VERBOSE:+-v} -f "${TMP_DIR}/${src_file}" "${dst_file}"; } ||
-                    err "Failed to place stored blocklist archive"
-        fi
-
-        restorecon -vR "${DNSMASQ_CONFD}"/
-
-        { rm ${VERBOSE:+-v} -f /etc/resolv.conf &&
-            toggle_localdns restart &&
-            systemctl restart NetworkManager.service
-        } || err "Failed to initiate localdns"
-    fi
-    # Do not remove TMP_DIR when its exported
-    [[ "${TMP_DIR}" == "/tmp/localdns-blocklist" ]] && rm ${VERBOSE:+-v} -rf "${TMP_DIR}"
-    log "INFO" "LocalDNS setup done"
+    done
+    log "INFO" "Log cleanup completed"
 }
 
-RG_BASE="--line-buffered --passthru --color=always"
-RG_BLUE="${RG_BASE} --colors match:fg:blue"
-RG_YELLOW="${RG_BASE} --colors match:fg:yellow"
-RG_RED="${RG_BASE} --colors match:fg:red"
-RG_RED_BG_BLACK="${RG_RED} --colors match:bg:black"
-
 dnsmasq_logs() {
-    local path="${DNSMASQ_LOGD}" show_lines=${SHOW_LINES:-5999}
-    local base_cmd="tail -n ${show_lines} -f"
-    local log_file="${path}/dnsmasq.log" filter_cmd log_format="log"
+    local log_type="${1}" log_dir="${DNSMASQ_LOGD}" show_lines=${SHOW_LINES:-5999}
+    local log_file="${log_dir}/dnsmasq.log" filter
 
-    local common_pattern='DNS-rebind| ::$|0\.0\.0\.0|NXDOMAIN|HINFO|REFUSED|SERVFAIL'
     local nxdata_pattern=': .*NXDOMAIN|NODATA.*|reply.*truncated'
-    local reject_pattern=': .*DNS-rebind.*|: .* ::$|: .*0\.0\.0\.0|config.*NXDOMAIN|: .*HINFO.*'
-    local error_pattern=': .*REFUSED.*|: .*SERVFAIL.*'
+    local reject_pattern=': .*DNS-rebind.*|: .* ::$|: .*0[.]0[.]0[.]0|config.*NXDOMAIN|: .*HINFO.*'
+    local _error_pattern=': .*REFUSED.*|: .*SERVFAIL.*'
 
-    case "${1}" in
+    [[ ! -f "${log_file}" ]] && die "Log file not found: ${log_file}"
+
+    case "${log_type}" in
         detailed)
-            filter_cmd="rg ${RG_YELLOW} \"${nxdata_pattern}\" | \
-                        rg ${RG_RED} \"${reject_pattern}\" | \
-                        rg ${RG_RED_BG_BLACK} \"${error_pattern}\""
+            filter='.'
             ;;
         queries)
-            filter_cmd="rg --color=never -i \"query|NODATA|${common_pattern}\" | \
-                        rg ${RG_YELLOW} \"${nxdata_pattern}\" | \
-                        rg ${RG_RED} \"${reject_pattern}\" | \
-                        rg ${RG_RED_BG_BLACK} \"${error_pattern}\""
+            filter='query|NODATA|DNS-rebind| ::$|0[.]0[.]0[.]0|NXDOMAIN|HINFO|REFUSED|SERVFAIL'
             ;;
         blocked)
-            filter_cmd="rg --color=never -i \"${common_pattern}\" | \
-                        rg ${RG_YELLOW} \"${nxdata_pattern}\" | \
-                        rg ${RG_RED} \"${reject_pattern}\" | \
-                        rg ${RG_RED_BG_BLACK} \"${error_pattern}\""
+            filter='DNS-rebind| ::$|0[.]0[.]0[.]0|NXDOMAIN|HINFO|REFUSED|SERVFAIL'
             ;;
         *)
             die "Invalid log type: ${1}"
             ;;
     esac
 
-    [[ ! -f "${log_file}" ]] && die "Log file not found: ${log_file}"
-
-    # Execute the command pipeline
-    ${base_cmd} "${log_file}" | eval "${filter_cmd}" | bat --paging=never -nl "${log_format}"
+    tail -n "${show_lines}" -F "${log_file}" \
+    | awk -v filter="${filter}" \
+          -v y_regx="${nxdata_pattern}" \
+          -v r_regx="${reject_pattern}" \
+          -v b_regx="${_error_pattern}" \
+          '
+            BEGIN {
+                esc    = sprintf("%c", 27)
+                yellow = esc "[33m"
+                red    = esc "[31m"
+                blue   = esc "[34m"
+                reset  = esc "[0m"
+            }
+            $0 ~ filter {
+                gsub(y_regx, yellow "&" reset)
+                gsub(r_regx, red    "&" reset)
+                gsub(b_regx, blue   "&" reset)
+                print
+                fflush()
+            }
+          ' \
+    | bat --color=always --paging=never -n -l log
 }
 
 dnscrypt_logs() {
-    local path="${DNSCRYPT_LOGD}" show_lines=${SHOW_LINES:-999}
-    local base_cmd="tail -n ${show_lines} -f"
-    local log_file filter_cmd log_format="csv"
-
-    case "${1}" in
-        queries)
-            log_file="${path}/query.log"
-            filter_cmd="rg ${RG_YELLOW} 'NXDOMAIN|NODATA|SYNTH' | \
-                        rg ${RG_RED} '\t.*REJECT|NOT_READY|NETWORK_ERROR|SERVER_TIMEOUT|' | \
-                        rg ${RG_RED_BG_BLACK} '\t.*REFUSED.*|\t.*SERVFAIL.*|\t.*RESPONSE_ERROR.*'"
-            ;;
-        blocked)
-            log_file="${path}/blocked-domains.log"
-            filter_cmd="rg ${RG_YELLOW} '\(alias.*' | rg ${RG_BLUE} '\*\.'"
-            ;;
-        allowed)
-            log_file="${path}/allowed-domains.log"
-            filter_cmd="rg ${RG_YELLOW} '\(alias.*' | rg ${RG_BLUE} '\*\.'"
-            ;;
-        blocked-ips)
-            log_file="${path}/blocked-ips.log"
-            ;;
-        allowed-ips)
-            log_file="${path}/allowed-ips.log"
-            ;;
-        nxdomains)
-            log_file="${path}/nx.log"
-            ;;
-        launch)
-            log_file="${path}/dnscrypt-proxy.log"
-            filter_cmd="rg ${RG_YELLOW} 'Stopped.' | \
-                        rg ${RG_BLUE} 'dnscrypt-proxy .*\..*\..*'"
-            log_format="log"
-            ;;
-        *)
-            die "Invalid log type: ${1}"
-            ;;
-    esac
-
-    [[ ! -f "${log_file}" ]] && die "Log file not found: ${log_file}"
-
-    # Execute the command pipeline
-    if [[ -n "${filter_cmd}" ]]; then
-        ${base_cmd} "${log_file}" | eval "${filter_cmd}" | bat --paging=never -nl "${log_format}"
-    else
-        ${base_cmd} "${log_file}" | bat --paging=never -nl "${log_format}"
-    fi
-}
-
-show_log() {
-    local log_type="${1}"
-
-    # Build bat cache so log viewing does not fail
-    bat /etc/dnsmasq.d/defaults.conf >/dev/null 2>&1 || bat cache --build >/dev/null 2>&1
+    local log_type="${1}" log_dir="${DNSCRYPT_LOGD}" show_lines=${SHOW_LINES:-999}
+    local log_file y_regx r_regx b_regx lang="csv"
 
     case "${log_type}" in
-        dnsmasq-*) dnsmasq_logs "${log_type#dnsmasq-}" ;;
-        dnscrypt-*) dnscrypt_logs "${log_type#dnscrypt-}" ;;
-        *) die "Invalid log type specified: ${log_type}" show_help ;;
+        queries)
+            log_file="${log_dir}/query.log"
+            y_regx='NXDOMAIN|NODATA|SYNTH'
+            r_regx='\t.*(REJECT|NOT_READY|NETWORK_ERROR|SERVER_TIMEOUT)'
+            b_regx='\t.*(REFUSED|SERVFAIL|RESPONSE_ERROR)'
+            ;;
+        blocked|allowed)
+            log_file="${log_dir}/${log_type}-domains.log"
+            y_regx='[(]alias.*'
+            b_regx='[*][.]'
+            ;;
+        blocked-ips|allowed-ips)
+            log_file="${log_dir}/${log_type}.log"
+            ;;
+        nxdomains)
+            log_file="${log_dir}/nx.log"
+            ;;
+        launch)
+            log_file="${log_dir}/dnscrypt-proxy.log"
+            y_regx='Stopped[.]'
+            b_regx='dnscrypt-proxy .*[.].*[.].*'
+            lang="log"
+            ;;
+        *)
+            die "Invalid log type: ${log_type}"
+            ;;
     esac
+
+    [[ -f "${log_file}" ]] || die "Log file not found: ${log_file}"
+
+    if [[ -z "${y_regx}" ]]; then
+        tail -n "${show_lines}" -F "${log_file}" \
+        | bat --color=always --paging=never -n -l "${lang}"
+        return 0
+    fi
+
+    tail -n "${show_lines}" -F "${log_file}" \
+    | awk -v y_regx="${y_regx}" \
+          -v r_regx="${r_regx}" \
+          -v b_regx="${b_regx}" \
+          '
+            BEGIN {
+                esc    = sprintf("%c", 27)
+                yellow = esc "[33m"
+                red    = esc "[31m"
+                blue   = esc "[34m"
+                reset  = esc "[0m"
+            }
+            {
+                if (y_regx) gsub(y_regx, yellow "&" reset)
+                if (r_regx) gsub(r_regx, red    "&" reset)
+                if (b_regx) gsub(b_regx, blue   "&" reset)
+                print
+                fflush()
+            }
+          ' \
+    | bat --color=always --paging=never -n -l "${lang}"
 }
 
 show_help() {
@@ -417,7 +478,7 @@ Configure and manage DNS to block Ad/Malware using blocklist or monitor DNS logs
 
 Options:
   -h, --help                Show this help message
-  -v, --verbose             Enable verbose output
+  -v, --verbose             Enable verbose output (use -vv for extra verbosity)
   -u, --update              Update DNS blocklist
   --enable                  Enable localdns
   --disable                 Disable localdns
@@ -425,9 +486,9 @@ Options:
   --switch-backend BACKEND  Change blocklist backend 'dnsmasq|dnscrypt'
 
 Log Options:
-  --flush-logs TIME         Remove logs older than TIME
+  --flush-logs [TIME]       Remove logs older than TIME
                             TIME format: N 'day(s)|week(s)|month(s)|year(s)' (default: 3 months)
-  -n, --lines NUMBER        Show last N lines of log (default: 5999)
+  -n, --lines [NUMBER]      Show last N lines of log (default: 5999)
   -l, --log TYPE            Specify log type to display
 
 Log types:
@@ -444,52 +505,120 @@ Log types:
 EOF
 }
 
-[[ $# -eq 0 ]] && die "No options provided" show_help
-[[ "$*" =~ (-h|--help) ]] && show_help && exit 0
+exec_action() {
+    local action="${1:-}"; shift
 
-need_root
-load_config
-while [[ $# -gt 0 ]]; do
-    case ${1} in
-        -v|--verbose)
-            VERBOSE=1
-            shift
+    need_root
+    load_config || err "Failed to load LocalDNS config"
+    case "${action}" in
+        setup)
+            setup_localdns "${1}"
             ;;
-        --setup)
-            setup_localdns
-            shift
-            ;;
-        -u|--update)
+        update)
             update_blocklist
-            shift
             ;;
-        --enable|--disable|--restart)
-            toggle_localdns "${1:2}"
-            shift
+        toggle)
+            toggle_localdns "${1}"
             ;;
-        --switch-backend)
-            [[ -n "${2}" ]] || die "Backend type required (dnsmasq|dnscrypt)"
-            switch_backend "${2}"
-            shift 2
+        switch)
+            switch_backend "${1}"
             ;;
-        --flush-logs)
-            shift
-            clean_old_logs "$*"
-            break
+        flush)
+            [[ -n "$*" ]] && { clean_old_logs "$*"; exit 0; }
+            clean_old_logs
             ;;
-        -n|--lines)
-            [[ "${2}" =~ ^[0-9]+$ ]] || die "Requires number of lines to show"
-            SHOW_LINES="${2}"
-            shift 2
+        log)
+            bat /etc/dnsmasq.d/defaults.conf >/dev/null 2>&1 || bat cache --build >/dev/null 2>&1
+            case "${1}" in
+                dnsmasq-*) dnsmasq_logs "${1#dnsmasq-}" ;;
+                dnscrypt-*) dnscrypt_logs "${1#dnscrypt-}" ;;
+                *) die "Invalid log type specified: ${1}" show_help ;;
+            esac
             ;;
-        -l|--log)
-            [[ -n "${2}" ]] || die "Log type required" show_help
-            show_log "${2}"
-            shift 2
-            ;;
-        *)
-            die "Unknown option: ${1}" show_help
-            ;;
+        *) die "Unknown action: ${action}" show_help ;;
     esac
-done
+}
 
+main() {
+    local curr_act curr_args=()
+
+    [[ $# -eq 0 ]] && die "No options provided" show_help
+
+    while [[ $# -gt 0 ]]; do
+        case "${1}" in
+            -h|--help)
+                show_help
+                exit 0
+                ;;
+            -v|--verbose)
+                LOG_VERBOSITY=2
+                shift
+                ;;
+            -vv)
+                LOG_VERBOSITY=3
+                _vb=1
+                shift
+                ;;
+            --setup)
+                [[ "${2:-}" =~ ^(store|restore)$ ]] ||
+                    die "Setup mode required (store|restore)"
+                curr_act="setup"
+                curr_args=("${2}")
+                shift 2
+                ;;
+            -u|--update)
+                curr_act="update"
+                shift
+                ;;
+            --enable|--disable|--restart)
+                curr_act="toggle"
+                curr_args=("${1:2}")
+                shift
+                ;;
+            --switch-backend)
+                [[ "${2:-}" =~ ^(dnsmasq|dnscrypt)$ ]] ||
+                    die "Backend type required (dnsmasq|dnscrypt)"
+                curr_act="switch"
+                curr_args=("${2}")
+                shift 2
+                ;;
+            --flush-logs)
+                local _sc=0 _ft=()
+                if [[ "${2:-}" =~ ^[[:digit:]]+$ && "${3:-}" =~ ^[[:alpha:]]+$ ]]; then
+                    _ft=("${2} ${3}"); _sc=3
+                elif [[ "${2:-}" =~ ^[[:alnum:][:space:]]+$ ]]; then
+                    _ft=("${2}"); _sc=2
+                else
+                    _sc=1
+                fi
+
+                [[ ${_sc} -gt 1 ]] && {
+                    [[ "${_ft[*]}" =~ ^([1-9][0-9]?|0[1-9])\ ((day|week|month|year)s?)$ ]] ||
+                        die "Requires TIME, invalid value: ${curr_args[*]}"
+                    curr_args=("${_ft[@]}")
+                }
+                curr_act="flush"
+                shift "${_sc}"; unset _sc _ft
+                ;;
+            -n|--lines)
+                [[ "${2:-}" =~ ^[[:digit:]]+$ ]] ||
+                    die "Requires number of lines to show"
+                SHOW_LINES="${2}"
+                shift 2
+                ;;
+            -l|--log)
+                [[ -n "${2:-}" ]] || die "Log type required" show_help
+                curr_act="log"
+                curr_args=("${2}")
+                shift 2
+                ;;
+            *)
+                die "Unknown option: ${1}" show_help
+                ;;
+        esac
+    done
+
+    exec_action "${curr_act}" "${curr_args[@]}"
+}
+
+main "$@"

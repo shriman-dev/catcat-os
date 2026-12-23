@@ -19,14 +19,14 @@ if [[ ! -f "${firstboot_file}" ]]; then
         ["GRUB_TIMEOUT_STYLE"]="menu"
         ["GRUB_TERMINAL_OUTPUT"]="gfxterm"
         ["GRUB_GFXPAYLOAD_LINUX"]="keep"
-        ["GRUB_GFXMODE"]="auto" #$(xdpyinfo | grep -oP 'dimensions:\s+\K\S+')
+        ["GRUB_GFXMODE"]="auto" #$(xdpyinfo | grep -oP -- 'dimensions:\s+\K\S+')
         ["GRUB_THEME"]="\"/boot/grub_themes/catppuccin-mocha/theme.txt\""
 #        ["GRUB_ENABLE_BLSCFG"]="true"
     )
 
     for _var in "${!grub_vars[@]}"; do
         sed -i -Ee "s|^[#[:space:]]*${_var}=.*|${_var}=${grub_vars[${_var}]}|" /etc/default/grub
-        grep -q "^${_var}=" /etc/default/grub ||
+        grep -q -- "^${_var}=" /etc/default/grub ||
         echo "${_var}=${grub_vars[${_var}]}" >> /etc/default/grub
     done
 
@@ -37,12 +37,12 @@ if [[ ! -f "${firstboot_file}" ]]; then
     sed -i -Ee "s|^[#[:space:]]*FONT=.*|FONT=sun12x22|" /etc/vconsole.conf
 
     # Show grub screen for desktop devices
-    hostnamectl | grep -i "Chassis:.*desktop" && grub2-editenv - unset menu_auto_hide
+    hostnamectl | grep -i -- "Chassis:.*desktop" && grub2-editenv - unset menu_auto_hide
 
     # Set default hostname
     hostnamectl set-hostname --static "catcat"
 
-    mkdir -pv "$(dirname -- "${firstboot_file}")"
+    ensure_dir "$(dirname -- "${firstboot_file}")"
     echo 'first boot' > "${firstboot_file}"
 fi
 
@@ -99,14 +99,6 @@ fi
 
 nm_confd="/etc/NetworkManager/conf.d"
 ensure_dir "${nm_confd}"
-# Disable wifi power saving for better wifi performance
-# 0 (use default), 1 (ignore/don't touch), 2 (disable) or 3 (enable).
-if [[ ! -f "${nm_confd}/better-wifi-perf.conf" ]] && hostnamectl | grep -i "Chassis:.*desktop"; then
-    ensure_dir "${nm_confd}"
-    echo -e "[connection]\nwifi.powersave = 2" > "${nm_confd}/better-wifi-perf.conf"
-    systemctl restart NetworkManager
-fi
-
 # If iwd is disabled but iwd creds exists then enable iwd
 if ! systemctl is-enabled iwd.service; then
     found_iwd_conn="$(find /var/lib/iwd -maxdepth 1 -type f \
@@ -127,7 +119,7 @@ fi
 
 
 # Variant specific tweaks
-variant_image="$(grep 'VARIANT_ID' /usr/lib/os-release)"
+variant_image="$(grep -- 'VARIANT_ID' /usr/lib/os-release)"
 
 # Turn on hhd daemon for user 1000 on deck image
 if [[ "${variant_image}" =~ "catcat-os-hh" ]]; then
@@ -139,7 +131,7 @@ if [[ "${variant_image}" =~ "catcat-os-nv" ]]; then
     echo
     # Enable nvidia optimus if device is laptop and has nvidia dgpu
 #   if [[ -d /sys/module/battery && -d /proc/acpi/button/lid ]]; then
-#       if [[ ! -f /etc/modprobe.d/nvidia.conf ]] || ! grep -qF "NVreg_DynamicPowerManagement" /etc/modprobe.d/nvidia-optimus.conf; then
+#       if [[ ! -f /etc/modprobe.d/nvidia.conf ]] || ! grep -qF -- "NVreg_DynamicPowerManagement" /etc/modprobe.d/nvidia-optimus.conf; then
 #           echo "# https://download.nvidia.com/XFree86/Linux-x86_64/545.29.06/README/dynamicpowermanagement.html" >> /etc/modprobe.d/nvidia-optimus.conf
 #           echo "options nvidia NVreg_DynamicPowerManagement=0x02" >> /etc/modprobe.d/nvidia-optimus.conf
 #       fi

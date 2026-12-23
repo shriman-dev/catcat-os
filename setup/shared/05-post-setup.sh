@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 # Kernel sign checks
 log "INFO" "Verifying kernel checksum generated during secureboot signing"
 ker_checksum_dir="/usr/share/${PROJECT_NAME}/kernel_checksum"
 for kver_sha in "${ker_checksum_dir}"/*.sha; do
-    sha256sum -c "${kver_sha}" ||
+    sha256sum --strict -c "${kver_sha}" ||
         die "Kernel was modified, checksum mismatch for kernel version: ${kver_sha}"
 done
 log "INFO" "Kernel checksum verified"
@@ -21,8 +21,8 @@ REMOVE_PKGS=(
     "akmod-nvidia"
     "akmods"
     "kernel-headers"
-    "${CUSTOM_KERNEL:-kernel}-devel"
-    "${CUSTOM_KERNEL:-kernel}-devel-matched"
+    "${CUSTOM_KERNEL:-"kernel"}-devel"
+    "${CUSTOM_KERNEL:-"kernel"}-devel-matched"
 )
 
 dnf5 -y remove "${REMOVE_PKGS[@]}"
@@ -48,26 +48,52 @@ fi
 rm -rvf /etc/skel/.git \
         /etc/skel/.mozilla
 
+# Remove .rpmnew files in /etc/dnscrypt-proxy
+rm -vf /etc/dnscrypt-proxy/*.rpmnew
+
 # Remove symlink resolv conf and create empty one
 if [[ -L "/etc/resolv.conf" ]]; then
     rm -v "/etc/resolv.conf"
     touch "/etc/resolv.conf"
 fi
 
-# Copy entries into /usr/lib/passwd and /usr/lib/group
-if out=$(grep -Ev '^root' /etc/passwd); then
-    log "INFO" "Moving passwd users to /usr/lib/passwd"
-    echo "${out}" >> /usr/lib/passwd
-    echo "root:x:0:0:root:/root:/bin/bash" > /etc/passwd
-fi
+# Move user/group entries from /etc to /usr/lib so they persist across chroots and container mounts
+relocate_accounts() {
+    local src="${1}" dst="${2}" shadow="${3}" keep="${4}" reset="${5}"
+    local out line name
 
-if out=$(grep -Ev '^(root|wheel)' /etc/group); then
-    log "INFO" "Moving group entries to /usr/lib/group"
-    echo "${out}" >> /usr/lib/group
-    echo "root:x:0:" > /etc/group
-    echo "wheel:x:10:" >> /etc/group
-fi
-unset out
+    [[ -f "${src}" ]] || return 0
+    out=$(grep -vE -- "${keep}" "${src}") || true
+    [[ -n "${out}" ]] || return 0
+
+    log "INFO" "Moving the following entries from ${src} to ${dst}"
+    echo "${out}"
+
+    { cat "${dst}" 2>/dev/null || true; echo "${out}"; } > "${dst}.new"
+    mv -f -- "${dst}.new" "${dst}"
+
+    # Fail the build rather than ship an image where user/group entries went missing
+    while IFS= read -r line; do
+        if ! grep -qxF -- "${line}" "${dst}"; then
+            err "'${line}' did not persist in ${dst}"
+            return 1
+        fi
+    done <<< "${out}"
+
+    printf '%s\n' "${reset}" > "${src}"
+
+    if [[ -f "${shadow}" ]]; then
+        while IFS= read -r line; do
+            name="${line%%:*}"
+            sed -i "/^${name}:/d" "${shadow}"
+        done <<< "${out}"
+    fi
+}
+
+relocate_accounts "/etc/passwd" "/usr/lib/passwd" "/etc/shadow" \
+                  'root' 'root:x:0:0:root:/root:/bin/bash'
+relocate_accounts "/etc/group" "/usr/lib/group" "/etc/gshadow" \
+                  'root|wheel' $'root:x:0:\nwheel:x:10:'
 
 # Extra lock files created by container processes that might cause issues
 rm -vf /etc/.pwd.lock \
@@ -78,7 +104,10 @@ rm -vf /etc/.pwd.lock \
        /etc/subuid- \
        /etc/subgid-
 
-find /boot /tmp -mindepth 1 -delete
+# Clear old kernel images and boot artifacts from /boot
+find /usr/lib/sysimage/libdnf5 \
+     /boot /tmp \
+     -mindepth 1 -exec rm -rf {} +
 
 find /var/ -mindepth 1 -maxdepth 1 -type d \
     -not -name "cache" \
@@ -89,6 +118,30 @@ find /var/cache/ -mindepth 1 -maxdepth 1 -type d \
     -not -name "${PROJECT_NAME}" \
     -exec rm -rf {} +
 
+# Relink the rpm-ostree-base-db to the current system rpmdb via hard links
+# to prevent carry over package info from the base image
+# See: https://github.com/coreos/rpm-ostree/issues/4554
+# https://forge.fedoraproject.org/atomic/tracker/issues/82
+for file in rpmdb.sqlite rpmdb.sqlite-shm rpmdb.sqlite-wal; do
+    target="/usr/share/rpm/${file}"
+    link_path="/usr/lib/sysimage/rpm-ostree-base-db/${file}"
+    if [[ -f "${target}" && -f "${link_path}" ]]; then
+        # Note, this needs to be a hardlink, not a symbolic link.
+        ln -f "${target}" "${link_path}"
+    fi
+done
+
+# Resets timestamps in /usr, /etc, and /opt to the Unix epoch
+# to prevent unnecessary file duplication in overlayfs layers and minimize image size
+# See: https://github.com/coreos/chunkah/issues/160
+if has_cmd fd; then
+    fd -HI --changed-within '1970-01-01T00:00:00Z' . /etc /opt /usr \
+           -X touch -h -a -m -d '1970-01-01T00:00:00Z'
+    touch -h -a -m -d '1970-01-01T00:00:00Z' /etc /opt /usr
+else
+    find /etc /opt /usr -newermt '1970-01-01T00:00:00Z' \
+                        -exec touch -h -a -m -d '1970-01-01T00:00:00Z' {} +
+fi
 
 log "INFO" "Post setup configuration"
 mkdir -vp "/var/tmp"

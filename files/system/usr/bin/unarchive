@@ -1,5 +1,4 @@
 #!/usr/bin/bash
 source /usr/lib/catcat-os/bash-lib.sh
-VERBOSE=
 
 unarchive "${1}" "${2}" >/dev/null

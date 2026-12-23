@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 log "INFO" "Applying custom image info and labels"
-MAJOR_VERSION_WORD="$(grep -o '(.*)' /usr/lib/fedora-release)"
+MAJOR_VERSION_WORD="$(grep -o -- '(.*)' /usr/lib/fedora-release)"
 PROJECT_SUBNAME="${PROJECT_NAME/-os/}"
 declare -A IMAGE_INFO=(
     ["NAME"]="${PRETTY_NAME}"
@@ -24,16 +24,17 @@ declare -A IMAGE_INFO=(
 
 OS_RELEASE_FILE="/usr/lib/os-release"
 
+sed -i "/^REDHAT_.*=/d" "${OS_RELEASE_FILE}"
 for key in "${!IMAGE_INFO[@]}"; do
     value="${IMAGE_INFO[${key}]}"
     log "DEBUG" "${key}=${value}"
     sed -i "s|^${key}=.*|${key}=\"${value}\"|" "${OS_RELEASE_FILE}"
     # If the key does not exist, append it to the os-release file
-    grep -q "^${key}=" "${OS_RELEASE_FILE}" || echo "${key}=\"${value}\"" >> "${OS_RELEASE_FILE}"
+    grep -q -- "^${key}=" "${OS_RELEASE_FILE}" ||
+        echo "${key}=\"${value}\"" >> "${OS_RELEASE_FILE}"
 done
-sed -i "/^REDHAT_.*=/d" "${OS_RELEASE_FILE}"
 
-echo "${PRETTY_NAME} ${MAJOR_VERSION} ${MAJOR_VERSION_WORD}" > "/usr/lib/fedora-release"
+sed -i -E "s|^Fedora.*[0-9]+|${PRETTY_NAME} ${MAJOR_VERSION}|" /usr/lib/fedora-release
 log "INFO" "Applied image info"
 
 log "INFO" "Full output of: ${OS_RELEASE_FILE}"

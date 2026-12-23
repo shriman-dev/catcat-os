@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source "${BUILD_SCRIPT_LIB}"
-set -euox pipefail
+set -xeuo pipefail
 
 TMP_DIR="/tmp/pkgs_external"
 FETCHED="${BUILD_CACHE_DIR}/fetched"
@@ -14,7 +14,7 @@ ucat_setup() {
     local justfile_dir="${BUILD_ROOT_DIR}/files/justfiles"
     local fetched_justd="${FETCHED}/justfiles"
 
-    mkdir -vp "${import_dir}"
+    ensure_dir "${import_dir}" "${fetched_justd}"
 
     log "INFO" "Installing ucat and ugum"
     check_file_presence "/usr/bin/ucat"
@@ -24,23 +24,21 @@ ucat_setup() {
 
     # Import justfiles to ucat
     log "INFO" "Importing justfiles to ucat"
-    check_file_presence "${import_file}"
+    local just_arr=() justf import_line
+    readarray -t just_arr < \
+        <(find "${justfile_dir}" "${fetched_justd}" -type f -name '*.just' | sort)
 
-    shopt -s nullglob
-    local just_arr justf import_line
-    just_arr=("${justfile_dir}"/*.just)
-    just_arr+=("${fetched_justd}"/*.just)
+    check_file_presence "${import_file}"
     for justf in "${just_arr[@]}"; do
         # Copy justfiles to ucat default directory
         cp -vf "${justf}" "${import_dir}"/
         # Add import line if it does not exists already
         import_line="import \"${import_dir}/$(basename -- "${justf}")\""
-        grep -w "${import_line}" "${import_file}" || {
+        grep -w -- "${import_line}" "${import_file}" || {
             sed -i "/# Imports/a\\${import_line}" "${import_file}"
             log "INFO" "Added: '${import_line}' to ${import_file}"
         }
     done
-    shopt -u nullglob
     log "INFO" "Justfile(s) imported"
 
     log "INFO" "Full output of: ${import_file}"
@@ -72,7 +70,7 @@ acpi_call() {
     ensure_repo "https://github.com/nix-community/acpi_call.git" \
                 "${BUILD_CACHE_DIR}/conf_repos/acpi_call"
 
-    cd "${BUILD_CACHE_DIR}/conf_repos/acpi_call"
+    cd -- "${BUILD_CACHE_DIR}/conf_repos/acpi_call"
     make
     install -v -D -m 0644 "${BUILD_CACHE_DIR}/conf_repos/acpi_call"/*.ko \
                   -t "/usr/lib/modules/${KVER}/extra/acpi_call"/
@@ -141,7 +139,7 @@ process_package() {
             ;;
         grex)
             get_ghpkg --name "${1}" --repo "pemistahl/grex" \
-                      --regx 'x86_64-unknown-linux-musl\.tar\.gz$' --negx '~##~'
+                      --regx 'x86_64-unknown-linux-musl\.tar\.gz$' --negx ''
             ;;
         yazi)
             local bash_complt="${SYS_CACHE}/usr/share/bash-completion/completions"
@@ -180,10 +178,8 @@ process_package() {
             chmod -v +x "${BIN_DIR}"/{buttersnap.sh,buttercopy.sh}
             ;;
         btdu)
-            DIRECT_GHPKG=1
             get_ghpkg --name "${1}" --repo "CyberShadow/btdu" \
-                      --regx 'btdu-static-x86_64$'
-            unset DIRECT_GHPKG
+                      --regx 'btdu-static-x86_64$' --rawbin
             ;;
         gocryptfs)
             get_ghpkg --name "${1}" --repo "rfjakob/gocryptfs" \
