@@ -18,7 +18,7 @@ if type -q starship
     end
 
     if test -d "/usr/share/catcat-os"
-        if test $starship_conf -nt $pawship_conf
+        if test "$starship_conf" -nt "$pawship_conf"
             install -D -m 0644 "$starship_conf" "$pawship_conf"
             sed -i 's|^Fedora =.*|Fedora = ""|' "$pawship_conf"
         end

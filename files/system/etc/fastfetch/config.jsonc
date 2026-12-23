@@ -108,13 +108,13 @@
       "format": "{2}"
     },
     {
-      "type": "terminal",
-      "key": "{#96;1}  ├─  {$2}"
-      //"format": "{3}"
+      "type": "terminalfont",
+      "key": "{#96;1}  ├─ 󰉿 {$2}" // 
     },
     {
-      "type": "terminalfont",
-      "key": "{#96;1}  ╰─ 󰉿 {$2}" // 
+      "type": "terminal",
+      "key": "{#96;1}  ╰─  {$2}"
+      //"format": "{3}"
     },
 //    {
 //      "type": "terminaltheme",
