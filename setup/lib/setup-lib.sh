@@ -172,10 +172,10 @@ dnf_action() {
 rpm_dl() {
     local rpm_archive="${BUILD_CACHE_DIR}/rpm/${1}.rpm" rpm_url
     { toggle_trace; } 2>/dev/null
-    ensure_dir "$(dirname -- "${rpm_archive}")"
+    ensure_dir "$(dirname -- "${rpm_archive}")" >&2
     if [[ ! -f "${rpm_archive}" ]]; then
         rpm_url="$(get_ghpkg_url "${2}" "${3}" "${4:-}")"
-        oget "${rpm_archive}" "${rpm_url}"
+        oget "${rpm_archive}" "${rpm_url}" >&2
         echo "${rpm_archive}"
     else
         echo "${rpm_archive}"
