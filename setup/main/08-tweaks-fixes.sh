@@ -56,15 +56,14 @@ log "INFO" "System tweaks applied"
 # FIXES
 log "INFO" "Applying system fixes"
 # Fix if dconf user profile does not exists or is not configured for distro db
-dconf_profile="/etc/dconf/profile/user"
-if [[ ! -f "${dconf_profile}" ]]; then
-    ensure_dir "$(dirname -- "${dconf_profile}")"
+if [[ ! -f "/etc/dconf/profile/user" ]]; then
+    ensure_dir "$(dirname -- "/etc/dconf/profile/user")"
     echo "user-db:user
 system-db:local
 system-db:site
-system-db:distro" > "${dconf_profile}"
-elif ! grep -xF -- "system-db:distro" "${dconf_profile}"; then
-    echo "system-db:distro" >> "${dconf_profile}"
+system-db:distro" > "/etc/dconf/profile/user"
+elif ! grep -xF -- "system-db:distro" "/etc/dconf/profile/user"; then
+    echo "system-db:distro" >> "/etc/dconf/profile/user"
 fi
 
 # Fix issues caused by ID no longer being fedora

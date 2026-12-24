@@ -251,9 +251,10 @@ toggle_localdns() {
 
     # Disable other backend beforehand
     if systemctl is-enabled --quiet "${other_backend}"; then
-        [[ ${ostree_build} -eq 0 ]] &&
-        systemctl stop "${other_backend}"
         systemctl disable "${other_backend}" || die_msg
+    fi
+    if [[ ${ostree_build} -eq 0 ]] && systemctl is-active --quiet "${other_backend}"; then
+        systemctl stop "${other_backend}" || die_msg
     fi
 
     case "${action}" in
