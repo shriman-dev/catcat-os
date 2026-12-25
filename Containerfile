@@ -44,12 +44,13 @@ ARG BUILD_CACHE_DIR="/var/cache/${PROJECT_NAME}"
 ### MODIFICATIONS
 RUN --mount=type=secret,id=sbmok_priv \
     --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    --mount=type=bind,source=./,target=/src,rw \
+    --mount=type=bind,source=./,dst=/src,rw \
     ${BUILD_SETUP_DIR}/setup-${IMG_FLAVOR}.sh
 
 ### LINTING
 ## Verify final image and contents are correct
 RUN --network=none \
-    --mount=type=tmpfs,target=/run \
+    --mount=type=tmpfs,dst=/run \
     bootc container lint

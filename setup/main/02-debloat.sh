@@ -29,7 +29,6 @@ REMOVE_PKGS=(
     "gnome-terminal-nautilus"
     "gnome-tour"
     "google-compute-engine-guest-configs-udev"
-    "htop"
     "httpd*"
     "httpd-core"
     "libvirt"

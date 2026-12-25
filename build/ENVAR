@@ -21,7 +21,7 @@ ENVAR=(
 )
 
 # Export variables
-declare -x "${ENVAR[@]}"
+export "${ENVAR[@]}"
 
-# Define tags
-declare -x BUILD_TAGS="${DEFAULT_TAG} ${MAJOR_VERSION}"
+# Export tags
+export BUILD_TAGS="${DEFAULT_TAG} ${MAJOR_VERSION}"

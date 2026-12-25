@@ -36,15 +36,28 @@ jobs:
         shell: bash
         run: |
           set -xeuo pipefail
-          source ${{ github.workspace }}/ENVAR
-          pwd
+          shopt -s nullglob
+          source "${GITHUB_WORKSPACE}/build/ENVAR"
+
+          ARTIFACTS=(url-catcat*.txt)
           TITLE="CatCat OS ${MAJOR_VERSION} (${DATESTAMP})"
           TAG="${MAJOR_VERSION}.${DATESTAMP}"
-          echo -e '### ISOs to Download\n' > release.md
-          echo -e '\n| ISO |\n| --- |' >> release.md
-          for artifact in $(ls -r1 url-catcat*.txt); do
-            cat $artifact >> release.md
-          done
+          pwd
+          ls -A1
+
+          if [[ ${#ARTIFACTS[@]} -eq 0 ]]; then
+              echo "No ISO artifacts found" >&2; exit 1
+          fi
+          {
+            echo "### ISOs to Download"
+            echo
+            echo "| ISO |"
+            echo "| --- |"
+            for artifact in "${ARTIFACTS[@]}"; do
+              cat "${artifact}"
+            done
+          } > release.md
+
           ls -A1
           echo "title=${TITLE}" >> $GITHUB_OUTPUT
           echo "tag=${TAG}" >> $GITHUB_OUTPUT

@@ -111,10 +111,10 @@ find /usr/lib/sysimage/libdnf5 \
 
 find /var/ -mindepth 1 -maxdepth 1 -type d \
     -not -name "cache" \
+    -not -name "log" \
     -exec rm -rvf {} +
 find /var/cache/ -mindepth 1 -maxdepth 1 -type d \
     -not -name "libdnf*" \
-    -not -name "rpm-ostree" \
     -not -name "${PROJECT_NAME}" \
     -exec rm -rf {} +
 

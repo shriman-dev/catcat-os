@@ -131,6 +131,8 @@ for kernel_path in "${KERNEL_PATH[@]}"; do
     mv -f -- "${vmlinuz_tmp}" "${vmlinuz_img}"
     sha256sum "${vmlinuz_img}" > "${ker_checksum_dir}/kernel-ver-${kernel_ver}.sha"
 
+    # SC2310 - Function is invoked in an || condition so set -e will be disabled.
+    # shellcheck disable=SC2310
     sbsign_modules "${kernel_path}" || die "Module signing failed for ${kernel_path}"
 
     log "DEBUG" "Verifying signature for kernel version: ${kernel_ver}"

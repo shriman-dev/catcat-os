@@ -41,7 +41,7 @@ alias rg='rg --color=always'
 alias fd='fd --color=always'
 alias btm="btm --config_location $BOTTOM_CONFIG_FILE"
 alias btop="btm"
-alias htop="btm --basic"
+#alias htop="btm --basic"
 alias procs="procs --load-config $PROCS_CONFIG_FILE"
 alias pscpu="procs --sortd cpu"
 alias psmem="procs --sortd rss"

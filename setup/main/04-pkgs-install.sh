@@ -18,7 +18,7 @@ DESKTOP_EXTRAS=(
     #"opensnitch" # From terra
 
     # Monitoring Tools
-    #"htop" "btop"
+    #"btop"
     "wireshark"
     "bandwhich" # From terra
     "amdgpu_top" # From terra
