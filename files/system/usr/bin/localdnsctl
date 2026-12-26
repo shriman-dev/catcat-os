@@ -247,7 +247,7 @@ toggle_localdns() {
                 "${DNSMASQ_CONFD}/domains-blocklist.conf"
 
     # To set behavior inside ostree build env
-    [[ -d "/sysroot/ostree" && -f "/run/.containerenv" ]] && ostree_build=1
+    [[ -f "/run/.containerenv" ]] && ostree_build=1
 
     # Disable other backend beforehand
     if systemctl is-enabled --quiet "${other_backend}"; then
