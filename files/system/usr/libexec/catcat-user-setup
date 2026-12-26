@@ -36,13 +36,9 @@ sync_default_configs() {
         ensure_dir "$(dirname -- "${CONFIG}/${mangohud_preset}")"
         cp -vf "${SKEL}/.config/${mangohud_preset}" "${CONFIG}/${mangohud_preset}"
 
-        ln -srfv "${CONFIG}/${mangohud_preset}" "${mangohud_conf}"
-        # TODO: Enable this after few versions
-#        if [[ ! -e "${mangohud_conf}" ]] || \
-#              [[ -L "${mangohud_conf}" && \
-#                 "$(readlink -f "${mangohud_conf}")" != "${CONFIG}/${mangohud_preset}" ]]; then
-#            ln -srfv "${CONFIG}/${mangohud_preset}" "${mangohud_conf}"
-#        fi
+       if [[ ! -e "${mangohud_conf}" ]]; then
+           ln -srv "${CONFIG}/${mangohud_preset}" "${mangohud_conf}"
+       fi
 
         # All
         rsync -aK --ignore-existing --exclude='*.gitkeep*' "${SKEL}"/ "${HOME_DIR}"/ ||
@@ -216,27 +212,25 @@ theme_flatpak_apps() {
     /usr/libexec/catcat-flatpak-manager || err "Failed to configure user global flatpak permissions"
     /usr/libexec/catcat-flatpak-manager --user --all || err "Failed to configure flatpak permissions"
 
-    if [[ ! "${HOME_DIR}/.themes" -ef "${HOME_DIR}/.local/share/themes" ]]; then
-        ensure_dir "${LOCALSHARE}"/{themes,icons,fonts}
-        local _dir
-        for _dir in themes icons; do
-            [[ -L "${HOME_DIR}/.${_dir}" ]] && continue
+    local _dir
+    ensure_dir "${LOCALSHARE}"/{themes,icons,fonts}
+    for _dir in themes icons; do
+        [[ "${HOME_DIR}/.${_dir}" -ef "${HOME_DIR}/.local/share/${_dir}" ]]  && continue
 
-            if [[ -d "${HOME_DIR}/.${_dir}" ]]; then
-                ensure_dir "${LOCALSHARE}/${_dir}"
-                mv -f "${HOME_DIR}/.${_dir}"/* "${LOCALSHARE}/${_dir}"
-                [[ -n "$(ls -A "${HOME_DIR}/.${_dir}" 2>/dev/null)" ]] && {
-                    err "${HOME_DIR}/.${_dir} is not empty after moving files; leaving it in place"
-                    continue
-                }
-                rmdir -v -- "${HOME_DIR}/.${_dir}"
-                ln -srfTv "${LOCALSHARE}/${_dir}" "${HOME_DIR}/.${_dir}"
-            fi
-        done
+        if [[ -d "${HOME_DIR}/.${_dir}" ]]; then
+            mv -f "${HOME_DIR}/.${_dir}"/* "${LOCALSHARE}/${_dir}"
+            mv -f "${HOME_DIR}/.${_dir}"/.* "${LOCALSHARE}/${_dir}"
+            [[ -n "$(ls -A "${HOME_DIR}/.${_dir}" 2>/dev/null)" ]] && {
+                err "${HOME_DIR}/.${_dir} is not empty after moving files; leaving it in place"
+                continue
+            }
+            rmdir -v -- "${HOME_DIR}/.${_dir}"
+            ln -srfTv "${LOCALSHARE}/${_dir}" "${HOME_DIR}/.${_dir}"
+        fi
+    done
 
-        [[ ! -d "${CONFIG}/gtk-4.0" || -n "$(ls -A "${CONFIG}/gtk-4.0" 2>/dev/null)" ]] ||
-            ocopy --no-spray "${SKEL}/.config/gtk-4.0" "${CONFIG}"
-    fi
+    [[ ! -d "${CONFIG}/gtk-4.0" || -n "$(ls -A "${CONFIG}/gtk-4.0" 2>/dev/null)" ]] ||
+        ocopy --no-spray "${SKEL}/.config/gtk-4.0" "${CONFIG}"
     log "INFO" "Done"
 }
 
@@ -281,6 +275,15 @@ setup_apps() {
         ocopy --no-spray "${SKEL}/.var/app/org.gnome.gedit" "${HOME_DIR}/.var/app" ||
             err "Failed to configure Gedit"
     }
+
+    local zed_config="${CONFIG}/zed"
+    local zed_catppuccin="${LOCALSHARE}/zed/extensions/installed/catppuccin"
+
+    [[ ! -f "${zed_config}/settings.json" || ! -f "${zed_config}/keymap.json" ]] &&
+        ocopy --no-spray "${SKEL}/.config/zed" "${CONFIG}"
+
+    [[ ! -d "${zed_catppuccin}" || -n "$(ls -A "${zed_catppuccin}" 2>/dev/null)" ]] &&
+        ocopy --no-spray "${SKEL}/.local/share/zed" "${LOCALSHARE}"
 
     log "INFO" "Done"
 }
