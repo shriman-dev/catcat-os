@@ -15,8 +15,8 @@ update_flatpak() {
     flatpak remotes | grep -i -- "flathub.*${scope:2}" || {
         log "INFO" "Adding flathub repo for current ${scope:2}"
         # First remove fedora flatpak repo
-        flatpak remote-delete --system --force fedora
-        flatpak remote-delete --user --force fedora
+        flatpak remote-delete --system --force fedora >/dev/null 2>&1
+        flatpak remote-delete --user --force fedora >/dev/null 2>&1
 
         # Add flathub repo
         flatpak remote-add "${scope}" --if-not-exists \

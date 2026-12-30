@@ -18,7 +18,7 @@ flock -n 299 || exit 0
 sys_cleanup() {
     local one_week log_file tmp_log _rc=0
     one_week=$((ONE_DAY * 7))
-    log_file="/etc/catcat-os/log/last_cleanup.log"
+    log_file="/var/log/catcat-os/cleanup.log"
 
     ensure_dir "$(dirname -- "${log_file}")"
     if [[ ! -f "${log_file}" ]] || is_older_than "${log_file}" "${one_week}"; then
@@ -48,7 +48,7 @@ sys_cleanup() {
 # Run buttercare trim and balance (auto detects btrfs) every 20 days
 butterclean() {
     local twenty_days log_file tmp_log _rc=0
-    log_file="/etc/catcat-os/log/buttercare.log"
+    log_file="/var/log/catcat-os/buttercare.log"
     twenty_days=$((ONE_DAY * 20))
 
     ensure_dir "$(dirname -- "${log_file}")"

@@ -53,7 +53,7 @@ update_flatpak_apps() {
 # So the service can be disabled safely
 refresh_appstream() {
     local log_file tmp_log _rc=0
-    log_file="/etc/catcat-os/log/appstream.log"
+    log_file="/var/log/catcat-os/appstream.log"
 
     has_cmd appstreamcli || return 0
 
@@ -99,8 +99,8 @@ on_connection() {
 update_cmd() {
     local one_week log_file tmp_log _rc=0 firstboot_file
     one_week=$((ONE_DAY * 7))
-    log_file="/etc/catcat-os/log/last-auto-update.log"
-    firstboot_file="/etc/catcat-os/log/.first-boot-done"
+    log_file="/var/log/catcat-os/auto-update.log"
+    firstboot_file="/var/log/catcat-os/.first-boot-done"
 
     is_older_than "${firstboot_file}" "${one_week}" || return 1
 

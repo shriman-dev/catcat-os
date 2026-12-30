@@ -3,7 +3,7 @@ source /usr/lib/catcat-os/bash-lib.sh
 
 ONE_DAY=86400
 four_days=$((ONE_DAY * 4))
-log_file="/etc/catcat-os/log/auto-dns-blocklist-update.log"
+log_file="/var/log/catcat-os/auto-dns-blocklist-update.log"
 _rc=0
 
 # Exit when network is offline

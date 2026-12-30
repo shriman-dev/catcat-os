@@ -3,7 +3,7 @@ source /usr/lib/catcat-os/bash-lib.sh
 U1000="$(id -un 1000)"
 
 # First boot setup
-firstboot_file="/etc/catcat-os/log/.first-boot-done"
+firstboot_file="/var/log/catcat-os/.first-boot-done"
 if [[ ! -f "${firstboot_file}" ]]; then
     plymouth display-message --text="Preparing CatCat OS - Please wait, this may take a while" || true
 
@@ -51,8 +51,8 @@ fi
 
 # Sync configs on update
 update_info="/usr/etc/catcat-os/build_info"
-lastup_info="/etc/catcat-os/log/.build_info_previous"
-if ! diff -q "${update_info}" "${lastup_info}"; then
+lastup_info="/var/log/catcat-os/.build_info_previous"
+if ! cmp -s -- "${update_info}" "${lastup_info}"; then
     r_config_d="/root/.config"
     r_local_share="/root/.local/share"
     r_catcat_d="${r_local_share}/catcat-os"
@@ -91,7 +91,7 @@ fi
 # Sync main user's monitors.xml with GDM
 monitors_xml=".config/monitors.xml"
 if [[ -f "/home/${U1000}/${monitors_xml}" ]] && systemctl is-enabled gdm; then
-    if ! diff -q "/home/${U1000}/${monitors_xml}" "/var/lib/gdm/${monitors_xml}" >/dev/null 2>&1; then
+    if ! cmp -s -- "/home/${U1000}/${monitors_xml}" "/var/lib/gdm/${monitors_xml}"; then
         cp -vf "/home/${U1000}/${monitors_xml}" "/var/lib/gdm/${monitors_xml}"
         restorecon -vR "/home/${U1000}/.local/share/icc"
     fi

@@ -8,7 +8,7 @@ CATCAT_CONFD="${LOCALSHARE}/catcat-os"
 SKEL="/usr/etc/skel"
 
 on_first_boot() {
-    local firstboot_file="${CATCAT_CONFD}/log/.first-boot-done"
+    local firstboot_file="${HOME_DIR}/.local/state/catcat-os/.first-boot-done"
     if [[ ! -f "${firstboot_file}" ]]; then
         FIRSTBOOT=true
         mkdir -pv "$(dirname -- "${firstboot_file}")"
@@ -19,14 +19,14 @@ on_first_boot() {
 # sync default configs for user home
 sync_default_configs() {
     local update_info="/usr/etc/catcat-os/build_info"
-    local lastup_info="${CATCAT_CONFD}/log/.build_info_previous"
+    local lastup_info="${HOME_DIR}/.local/state/catcat-os/.build_info_previous"
 
     log "INFO" "Updating configs..."
-    if ! diff -q "${update_info}" "${lastup_info}" >/dev/null 2>&1; then
+    if ! cmp -s -- "${update_info}" "${lastup_info}"; then
         CATCAT_SYSTEM_UPDATED=true
 
         # LS_COLORS_DIR
-        ensure_dir "${CATCAT_CONFD}"/{log,LS_COLORS_DIR}
+        ensure_dir "${CATCAT_CONFD}/LS_COLORS_DIR"
         cp -vf /usr/share/catcat-os/LS_COLORS_DIR/* "${CATCAT_CONFD}/LS_COLORS_DIR"/
 
         # All
@@ -37,7 +37,7 @@ sync_default_configs() {
     fi
 
     if systemctl is-active display-manager; then
-        if ! diff -q "${update_info}" "${lastup_info}_ii" >/dev/null 2>&1; then
+        if ! cmp -s -- "${update_info}" "${lastup_info}_desktop"; then
             CATCAT_DESKTOP_UPDATED=true
             systemctl is-active gdm &&
                 rsync -au "${SKEL}/.local/share/gnome-shell/extensions" "${LOCALSHARE}/gnome-shell"/
@@ -79,7 +79,7 @@ gnome_shell_setup() {
     if has_cmd hhdctl; then
         [[ "${ENABLED_GNOME_EXTENSIONS}" =~ "gjsosk@vishram1123.com" ]] ||
             gnome-extensions enable gjsosk@vishram1123.com
-        [[ -n ${FIRSTBOOT:-} ]] &&
+        [[ -n "${FIRSTBOOT:-}" ]] &&
             dconf write /org/gnome/desktop/interface/text-scaling-factor "1.2"
     fi
 
