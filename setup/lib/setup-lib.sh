@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SETUP_DIR}/lib/bash-lib.sh"
+source "${PROJECT_SETUP}/lib/bash-lib.sh"
 
 setup_heading() {
     local heading="${1}"
@@ -104,7 +104,7 @@ rpm_repos() {
 #        "zeno/scrcpy"
 #        "atim/lazygit"
     )
-    [[ -n "${COPR_LIST[*]}" ]] && copr_list+=("${COPR_LIST[@]}")
+    [[ -n "${COPR_LIST[*]:-}" ]] && copr_list+=("${COPR_LIST[@]}")
 
     case "${action}" in
         enable)
@@ -170,7 +170,7 @@ dnf_action() {
 
 # Download remote RPMs to cache
 rpm_dl() {
-    local rpm_archive="${BUILD_CACHE_DIR}/rpm/${1}.rpm" rpm_url
+    local rpm_archive="${PROJECT_CACHE}/rpm/${1}.rpm" rpm_url
     { toggle_trace; } 2>/dev/null
     ensure_dir "$(dirname -- "${rpm_archive}")" >&2
     if [[ ! -f "${rpm_archive}" ]]; then
@@ -189,9 +189,8 @@ pkgs_install() {
     rpm_repos=(
         "terra"
         "terra-extras"
-        "${RPM_REPOS[@]}"
     )
-    [[ -n "${RPM_REPOS[*]}" ]] && rpm_repos+=("${RPM_REPOS[@]}")
+    [[ -n "${RPM_REPOS[*]:-}" ]] && rpm_repos+=("${RPM_REPOS[@]}")
     _rpm_repos="$(tr ' ' ',' <<< "${rpm_repos[@]}")"
 
     for pkg in "$@"; do
@@ -205,7 +204,7 @@ pkgs_install() {
     if [[ ${#external_pkgs[@]} -ne 0 ]]; then
         log "INFO" "Installing ${pkgs_type^} External Package(s)"
         { toggle_trace; } 2>/dev/null
-        "${BUILD_SETUP_DIR}/shared/pkgs-external.sh" "${external_pkgs[@]}"
+        "${PROJECT_SETUP}/shared/pkgs-external.sh" "${external_pkgs[@]}"
         { toggle_trace; } 2>/dev/null
     fi
     log "INFO" "${pkgs_type^} package(s) installed successfully"
@@ -226,12 +225,12 @@ assign_chunk() {
 
 kernel_add() {
     { toggle_trace; } 2>/dev/null
-    "${BUILD_SETUP_DIR}/shared/pkgs-kernel.sh"
+    "${PROJECT_SETUP}/shared/pkgs-kernel.sh"
     { toggle_trace; } 2>/dev/null
 }
 
 pkgs_hwaccel() {
     { toggle_trace; } 2>/dev/null
-    "${BUILD_SETUP_DIR}/shared/pkgs-hwaccel.sh"
+    "${PROJECT_SETUP}/shared/pkgs-hwaccel.sh"
     { toggle_trace; } 2>/dev/null
 }

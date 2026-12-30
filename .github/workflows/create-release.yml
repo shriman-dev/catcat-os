@@ -40,8 +40,8 @@ jobs:
           source "${GITHUB_WORKSPACE}/build/ENVAR"
 
           ARTIFACTS=(url-catcat*.txt)
-          TITLE="CatCat OS ${MAJOR_VERSION} (${DATESTAMP})"
-          TAG="${MAJOR_VERSION}.${DATESTAMP}"
+          TITLE="CatCat OS ${PROJECT_VERSION} (${DATESTAMP})"
+          TAG="${PROJECT_VERSION}.${DATESTAMP}"
           pwd
           ls -A1
 

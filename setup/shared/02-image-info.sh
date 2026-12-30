@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 log "INFO" "Applying custom image info and labels"
-MAJOR_VERSION_WORD="$(grep -o -- '(.*)' /usr/lib/fedora-release)"
+PROJECT_VERSION_WORD="$(grep -o -- '(.*)' /usr/lib/fedora-release)"
 PROJECT_SUBNAME="${PROJECT_NAME/-os/}"
 declare -A IMAGE_INFO=(
     ["NAME"]="${PRETTY_NAME}"
-    ["PRETTY_NAME"]="${PRETTY_NAME} ${MAJOR_VERSION}"
+    ["PRETTY_NAME"]="${PRETTY_NAME} ${PROJECT_VERSION}"
     ["ID"]="${PROJECT_NAME}"
     ["ID_LIKE"]="fedora"
-    ["IMAGE_ID"]="${IMAGE_NAME}-${MAJOR_VERSION}.${DATESTAMP}.${TIMESTAMP}"
+    ["IMAGE_ID"]="${IMAGE_NAME}-${PROJECT_VERSION}.${DATESTAMP}.${TIMESTAMP}"
     ["VARIANT_ID"]="${IMAGE_NAME}"
     ["LOGO"]="${PROJECT_SUBNAME}-logo-icon"
-    ["BOOTLOADER_NAME"]="${PRETTY_NAME} ${MAJOR_VERSION} ${MAJOR_VERSION_WORD}"
+    ["BOOTLOADER_NAME"]="${PRETTY_NAME} ${PROJECT_VERSION} ${PROJECT_VERSION_WORD}"
     ["DEFAULT_HOSTNAME"]="${PROJECT_SUBNAME}"
-    ["CPE_NAME"]="cpe:/o:${PROJECT_SUBNAME}project:${IMAGE_NAME}:${MAJOR_VERSION}"
+    ["CPE_NAME"]="cpe:/o:${PROJECT_SUBNAME}project:${IMAGE_NAME}:${PROJECT_VERSION}"
     ["HOME_URL"]="${PROJECT_SOURCE}"
     ["DOCUMENTATION_URL"]="${PROJECT_README}"
     ["SUPPORT_URL"]="${PROJECT_SOURCE}/issues"
@@ -34,7 +34,7 @@ for key in "${!IMAGE_INFO[@]}"; do
         echo "${key}=\"${value}\"" >> "${OS_RELEASE_FILE}"
 done
 
-sed -i -E "s|^Fedora.*[0-9]+|${PRETTY_NAME} ${MAJOR_VERSION}|" /usr/lib/fedora-release
+sed -i -E "s|^Fedora.*[0-9]+|${PRETTY_NAME} ${PROJECT_VERSION}|" /usr/lib/fedora-release
 log "INFO" "Applied image info"
 
 log "INFO" "Full output of: ${OS_RELEASE_FILE}"

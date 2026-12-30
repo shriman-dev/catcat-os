@@ -22,9 +22,9 @@ prep_metadata() {
                 "--build-arg" "PROJECT_VENDOR=${PROJECT_VENDOR}"
                 "--build-arg" "PROJECT_SOURCE=${PROJECT_SOURCE}"
                 "--build-arg" "PROJECT_README=${PROJECT_README}"
+                "--build-arg" "PROJECT_KERNEL=${PROJECT_KERNEL}"
+                "--build-arg" "PROJECT_VERSION=${PROJECT_VERSION}"
                 "--build-arg" "PROJECT_REGISTRY=${PROJECT_REGISTRY}"
-                "--build-arg" "MAJOR_VERSION=${MAJOR_VERSION}"
-                "--build-arg" "CUSTOM_KERNEL=${CUSTOM_KERNEL}"
                 "--build-arg" "TIMEZONE=${TIMEZONE}"
                 "--build-arg" "DATESTAMP=${DATESTAMP}"
                 "--build-arg" "TIMESTAMP=${TIMESTAMP}"
@@ -40,7 +40,7 @@ prep_metadata() {
                 "--label" "org.opencontainers.image.description=${PROJECT_DESCRP}"
                 "--label" "org.opencontainers.image.title=${IMAGE_NAME}"
                 "--label" "org.opencontainers.image.vendor=${PROJECT_VENDOR}"
-                "--label" "org.opencontainers.image.version=${MAJOR_VERSION}.${DATETIMESTAMP}"
+                "--label" "org.opencontainers.image.version=${PROJECT_VERSION}.${DATETIMESTAMP}"
                 "--label" "containers.bootc=1"
             )
             for tag in ${BUILD_TAGS}; do
@@ -50,8 +50,8 @@ prep_metadata() {
         extra-tags)
             EXTRA_TAGS=(
                 "${COMMIT_SHA:0:7}"
-                "${MAJOR_VERSION}.${DATESTAMP}"
-                "${MAJOR_VERSION}.${DATETIMESTAMP}"
+                "${PROJECT_VERSION}.${DATESTAMP}"
+                "${PROJECT_VERSION}.${DATETIMESTAMP}"
                 "${IMG_FLAVOR}"
                 "${IMG_FLAVOR}.${DATETIMESTAMP}"
             )
@@ -279,7 +279,7 @@ build_iso() {
 
     _cmd_test_timer_start=${EPOCHSECONDS}
     # Create payload container
-    if [[ -n ${payloadfile:-} ]]; then
+    if [[ -n "${payloadfile:-}" ]]; then
         log "INFO" "Creating payload container"
         { toggle_trace; } 2>/dev/null
         podman build --pull=newer \
@@ -318,7 +318,7 @@ build_iso() {
                               --bootc-ref "${image_full}" \
                               --bootc-default-fs ext4 bootc-generic-iso
     mv -vf "${output_dir}"/*/*.iso \
-           "${output_dir}/${IMAGE_NAME}-${MAJOR_VERSION}.${DATETIMESTAMP}.${ARCH}.iso"
+           "${output_dir}"/"${IMAGE_NAME}-${PROJECT_VERSION}.${DATETIMESTAMP}.${ARCH}.iso"
     { toggle_trace; } 2>/dev/null
     _cmd_test_timer_end=$(cmd_test_timer)
 
@@ -411,7 +411,7 @@ gh_hook() {
                 echo "payload_image=${IMAGE_NAME}-payload:${DEFAULT_TAG}" >> "${GITHUB_OUTPUT}"
                 # Add iso name
                 if [[ ${payloadonly:-0} -eq 0 ]]; then
-                    echo "iso_name=${IMAGE_NAME}-${MAJOR_VERSION}.${DATETIMESTAMP}.${ARCH}.iso" \
+                    echo "iso_name=${IMAGE_NAME}-${PROJECT_VERSION}.${DATETIMESTAMP}.${ARCH}.iso" \
                             >> "${GITHUB_OUTPUT}"
                 fi
                 unset payloadonly

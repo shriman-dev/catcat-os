@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 shopt -s dotglob
 
@@ -43,7 +43,7 @@ if [[ -d /usr/share/ublue-os ]]; then
            /etc/profile.d/user-motd.sh
 fi
 
-cachy="${BUILD_CACHE_DIR}/conf_repos/cachyos_settings"
+cachy="${PROJECT_CACHE}/conf_repos/cachyos_settings"
 if [[ -d "${cachy}" ]]; then
     log "INFO" "Removing unneeded configurations in cachyos settings"
     rm -rvf "${cachy}"/etc/debuginfod \

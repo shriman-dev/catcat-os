@@ -9,7 +9,6 @@ bios:
       die "Rebooting to legacy BIOS from OS is not supported."
     fi
 
-
 # Enroll signing key for secure boot - Enter password "catcat" when prompted
 [group("utilities")]
 enroll-secure-boot-key:
@@ -21,7 +20,6 @@ enroll-secure-boot-key:
 kargs-default:
     #!/usr/bin/bash
     /usr/libexec/catcat-kargs
-
 
 # Automatically manage power profiles
 [group("utilities")]

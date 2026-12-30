@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 log "INFO" "Copying and fetching configurations"
-SYS_CACHE="${BUILD_CACHE_DIR}/system-${IMAGE_NAME}"
-cp -vf "${BUILD_CACHE_DIR}/conf_repos/cachyos_settings/usr/bin"/dlss-swapper* \
+SYS_CACHE="${PROJECT_CACHE}/system-${IMAGE_NAME}"
+cp -vf "${PROJECT_CACHE}/conf_repos/cachyos_settings/usr/bin"/dlss-swapper* \
        "/usr/bin"/
-cp -vf "${BUILD_CACHE_DIR}/conf_repos/cachyos_settings/usr/lib/modprobe.d/nvidia.conf" \
+cp -vf "${PROJECT_CACHE}/conf_repos/cachyos_settings/usr/lib/modprobe.d/nvidia.conf" \
        "/usr/lib/modprobe.d/cachy-nvidia.conf"
-cp -vf "${BUILD_CACHE_DIR}/conf_repos/cachyos_settings/usr/lib/udev/rules.d/71-nvidia.rules" \
+cp -vf "${PROJECT_CACHE}/conf_repos/cachyos_settings/usr/lib/udev/rules.d/71-nvidia.rules" \
        "/usr/lib/udev/rules.d"/
 
 get_ghraw --dstd "${SYS_CACHE}/usr/lib/systemd/system" --repo "blue-build/base-images" \

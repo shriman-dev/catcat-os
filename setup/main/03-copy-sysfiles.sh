@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
-BUILD_FILES_DIR="${BUILD_ROOT_DIR}/files"
-SYS_CACHE="${BUILD_CACHE_DIR}/system-remote-configs"
-FETCHED="${BUILD_CACHE_DIR}/fetched"
+SYS_CACHE="${PROJECT_CACHE}/system-remote-configs"
+FETCHED="${PROJECT_CACHE}/fetched"
 
 log "INFO" "Copying default configurations and files"
 # CachyOS settings
-cachy="${BUILD_CACHE_DIR}/conf_repos/cachyos_settings"
+cachy="${PROJECT_CACHE}/conf_repos/cachyos_settings"
 mv -v "${cachy}/usr/lib/modprobe.d"/*amdgpu.conf \
       "${cachy}/usr/lib/modprobe.d/cachy-amdgpu.conf" || true
 mv -v "${cachy}/usr/lib/modprobe.d"/*blacklist.conf \
@@ -22,8 +21,8 @@ ocopy --tar-opts \
 unset cachy
 
 # Default settings
-ocopy    "${BUILD_FILES_DIR}/system" /
-ocopy -v "${BUILD_FILES_DIR}/dconf" /etc/dconf/db/distro.d
+ocopy    "${PROJECT_FILES}/system" /
+ocopy -v "${PROJECT_FILES}/dconf" /etc/dconf/db/distro.d
 
 log "INFO" "Fetching remote configurations"
 # Justfiles
@@ -45,7 +44,7 @@ if [[ ! -d "${FETCHED}/gamedev_udev" ]]; then
     unarchive "/tmp/game-devices-udev.zip" "${FETCHED}/gamedev_udev"
 fi
 
-ocopy -v "${BUILD_CACHE_DIR}/conf_repos/ublue_packages/packages/ublue-os-udev-rules/src/udev-rules.d" \
+ocopy -v "${PROJECT_CACHE}/conf_repos/ublue_packages/packages/ublue-os-udev-rules/src/udev-rules.d" \
          "/usr/lib/udev/rules.d"
 ocopy -v "${FETCHED}/gamedev_udev/game-devices-udev/src" \
          "/usr/lib/udev/rules.d"

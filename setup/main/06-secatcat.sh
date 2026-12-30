@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 #############################
@@ -79,7 +79,7 @@ log "INFO" "Enabling localdns"
 check_file_presence "/etc/${PROJECT_NAME}/localdns.d/config.json"
 
 bash -xeu /usr/bin/localdnsctl -v --switch-backend dnscrypt
-LOCALDNS_CACHE="${BUILD_CACHE_DIR}/fetched/localdns" \
+LOCALDNS_CACHE="${PROJECT_CACHE}/fetched/localdns" \
 bash -xeu /usr/bin/localdnsctl -v --setup store
 
 # Remove symlinked resolv conf in post setup

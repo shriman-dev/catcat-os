@@ -29,17 +29,6 @@ sync_default_configs() {
         ensure_dir "${CATCAT_CONFD}"/{log,LS_COLORS_DIR}
         cp -vf /usr/share/catcat-os/LS_COLORS_DIR/* "${CATCAT_CONFD}/LS_COLORS_DIR"/
 
-        # MangoHud
-        local mangohud_preset="MangoHud/default/MangoHud.conf.preset"
-        local mangohud_conf="${CONFIG}/MangoHud/MangoHud.conf"
-
-        ensure_dir "$(dirname -- "${CONFIG}/${mangohud_preset}")"
-        cp -vf "${SKEL}/.config/${mangohud_preset}" "${CONFIG}/${mangohud_preset}"
-
-       if [[ ! -e "${mangohud_conf}" ]]; then
-           ln -srv "${CONFIG}/${mangohud_preset}" "${mangohud_conf}"
-       fi
-
         # All
         rsync -aK --ignore-existing --exclude='*.gitkeep*' "${SKEL}"/ "${HOME_DIR}"/ ||
             err "Update from SKEL failed"
@@ -52,6 +41,16 @@ sync_default_configs() {
             CATCAT_DESKTOP_UPDATED=true
             systemctl is-active gdm &&
                 rsync -au "${SKEL}/.local/share/gnome-shell/extensions" "${LOCALSHARE}/gnome-shell"/
+
+            # MangoHud
+            local mangohud_preset="MangoHud/default/MangoHud.conf.preset"
+            local mangohud_conf="${CONFIG}/MangoHud/MangoHud.conf"
+
+            ensure_dir "$(dirname -- "${CONFIG}/${mangohud_preset}")"
+            cp -vf "${SKEL}/.config/${mangohud_preset}" "${CONFIG}/${mangohud_preset}"
+            if [[ ! -e "${mangohud_conf}" ]]; then
+                ln -srv "${CONFIG}/${mangohud_preset}" "${mangohud_conf}"
+            fi
 
             { ocopy /usr/share/themes/*{Catppuccin,Lavanda}* "${LOCALSHARE}/themes"; } ||
                 err "Theme update failed"
@@ -288,6 +287,22 @@ setup_apps() {
     log "INFO" "Done"
 }
 
+# Prevents GTK4/Libadwaita graphical glitches on Intel xe/i915 drivers
+desktop_fixes() {
+    local intel_fix_conf="${CONFIG}/environment.d/intel-gtk-fix.conf"
+
+    ensure_dir "$(dirname "${intel_fix_conf}")"
+    if lsmod | awk '$3 > 0' | grep -qE '^(xe|i915) '; then
+        if [[ ! -f "${intel_fix_conf}" ]]; then
+            echo "GSK_RENDERER=gl" > "${intel_fix_conf}"
+            systemctl --user daemon-reload
+        fi
+    elif [[ -f "${intel_fix_conf}" ]]; then
+        rm "${intel_fix_conf}"
+        systemctl --user daemon-reload
+    fi
+}
+
 
 main() {
     on_first_boot
@@ -309,6 +324,7 @@ main() {
         fi
         theme_flatpak_apps
         setup_apps
+        desktop_fixes
     fi
 }
 main

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 log "INFO" "Build environment info"
@@ -7,7 +7,7 @@ cat /etc/resolv.conf
 
 log "INFO" "Preparing build environment"
 log "INFO" "Creating needed directories"
-mkdir -vp "${BUILD_CACHE_DIR}/fetched" \
+mkdir -vp "${PROJECT_CACHE}/fetched" \
           "/etc/${PROJECT_NAME}" \
           "/etc/skel/.local/share/${PROJECT_NAME}" \
           "/usr/lib/${PROJECT_NAME}" \
@@ -31,17 +31,17 @@ chmod -vR 1777 /var/tmp
 # Secure build environment
 
 # To use cached sbmok.der
-SBMOK_DER="${BUILD_CACHE_DIR}/sbmok.der"
-[[ ! -f "${SBMOK_DER}" ]] && SBMOK_DER="${BUILD_ROOT_DIR}/sbmok.der"
+SBMOK_DER="${PROJECT_CACHE}/sbmok.der"
+[[ ! -f "${SBMOK_DER}" ]] && SBMOK_DER="${PROJECT_CONTEXT}/sbmok.der"
 cp -vf "${SBMOK_DER}" "/usr/share/${PROJECT_NAME}/certs/${PROJECT_NAME}-mok.der"
 cp -vf "${SBMOK_DER}" "/etc/pki/akmods/certs/akmods-${PROJECT_NAME}-mok.der"
 
 log "INFO" "Caching repositories with configurations"
 ensure_repo "https://github.com/CachyOS/CachyOS-Settings.git" \
-            "${BUILD_CACHE_DIR}/conf_repos/cachyos_settings"
+            "${PROJECT_CACHE}/conf_repos/cachyos_settings"
 
 ensure_repo "https://github.com/ublue-os/packages.git" \
-            "${BUILD_CACHE_DIR}/conf_repos/ublue_packages"
+            "${PROJECT_CACHE}/conf_repos/ublue_packages"
 
 # To make /opt immutable, needed for some rpm? packages (browsers, docker-desktop)
 if [[ -L /opt ]]; then

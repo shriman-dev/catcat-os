@@ -108,7 +108,7 @@ remove_filesystem_access() {
                 [[ ! -f "${FL_OVERRIDES_DIR}/${app}" ]] && {
                     log "INFO" "Remove existing filesystem permissions for app: ${app}"
                     log "INFO" "Removing permissions: '${permitted_filesystem}'"
-                    flatpak override "${SCOPE}" "${perms[@]}" "${app}" ||
+                    flatpak override --system "${perms[@]}" "${app}" ||
                         err "Failed to override perms"
                 }
             fi
@@ -178,10 +178,8 @@ app_specific_perms() {
                   org.gnome.Snapshot
 
     # Enable kvm and gpu acceleration for virtualization apps
-    flapply_perms "Enabling virtualization" \
-                   --device={dri,kvm} \
-                  org.gnome.Cheese \
-                  org.gnome.Snapshot
+    #flapply_perms "Enabling virtualization" \
+    #               --device={dri,kvm}
 
     # Fix qt theme on wayland
     flapply_perms "To fix qt theme, disabling wayland socket" \

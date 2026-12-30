@@ -40,4 +40,3 @@ toggle-updates ACTION="prompt":
 _toggle-updates:
     #!/usr/bin/bash
     ucat toggle-updates
-

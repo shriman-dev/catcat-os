@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 COPR_LIST=("hhd-dev/hhd")
@@ -23,7 +23,7 @@ DECK_PACKAGES=(
     "hhd-ui"
     "adjustor"
     "kernel-headers"
-    "${CUSTOM_KERNEL:-"kernel"}-devel-matched"
+    "${PROJECT_KERNEL:-"kernel"}-devel-matched"
     "greenboot"
     "greenboot-default-health-checks"
     "++acpi_call"

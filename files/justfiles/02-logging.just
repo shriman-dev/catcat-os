@@ -33,4 +33,3 @@ logs-dmesg:
 get-logs:
     #!/usr/bin/bash
     sudo journalctl --no-hostname --merge
-

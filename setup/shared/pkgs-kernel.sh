@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 #"kernel-devel-matched-$(rpm -q 'kernel' --queryformat '%{VERSION}')"
 KER_DEVEL=(
     "kernel-headers"
-    "${CUSTOM_KERNEL:-"kernel"}-devel"
-    "${CUSTOM_KERNEL:-"kernel"}-devel-matched"
+    "${PROJECT_KERNEL:-"kernel"}-devel"
+    "${PROJECT_KERNEL:-"kernel"}-devel-matched"
 )
 
 cachy_kernel() {
@@ -35,22 +35,22 @@ cachy_kernel() {
     dnf5 -y versionlock add "${ker_pkgs[@]}"
 
     # Post kernel install setup
-    depmod -a "$(rpm -q "${CUSTOM_KERNEL}" --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n')"
+    depmod -a "$(rpm -q "${PROJECT_KERNEL}" --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n')"
 
     # NOTE: Do not disable custom kernel copr/repo to support building downstream or variant images
     # Disable cachy copr
 #    dnf5 -y copr disable "bieszczaders/kernel-cachyos"
 }
 
-if [[ -n "${CUSTOM_KERNEL:-}" ]]; then
-    log "INFO" "Installing custom kernel: ${CUSTOM_KERNEL}"
+if [[ -n "${PROJECT_KERNEL:-}" ]]; then
+    log "INFO" "Installing custom kernel: ${PROJECT_KERNEL}"
     # Exclude standard kernel pkgs to prevent conflicts
     dnf5 -y config-manager setopt \
             "*fedora*.exclude=kernel-core* kernel-modules* kernel-uki-virt-*"
-    if [[ "${CUSTOM_KERNEL}" == "kernel-cachyos" ]]; then
+    if [[ "${PROJECT_KERNEL}" == "kernel-cachyos" ]]; then
         cachy_kernel
     fi
-    log "INFO" "Custom kernel installed successfully: ${CUSTOM_KERNEL}"
+    log "INFO" "Custom kernel installed successfully: ${PROJECT_KERNEL}"
 else
     log "INFO" "Adding version lock to standard kernel"
     dnf5 -y install kernel-headers kernel-devel-matched

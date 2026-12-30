@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 log "INFO" "Applying handheld specific tweaks"
@@ -8,8 +8,8 @@ if [[ -d /usr/share/ublue-os ]]; then
     rm -vf /usr/etc/xdg/autostart/steam.desktop
     # login manager
     sed -i 's|^Session=.*|Session=gnome-wayland.desktop|' /etc/sddm.conf.d/steamos.conf
-    systemctl -v disable sddm || true
-    systemctl -v enable gdm || true
+    systemctl disable sddm || true
+    systemctl enable gdm || true
 fi
 
 sed -i "s|^screen-keyboard-enabled=.*|screen-keyboard-enabled=true|" /etc/dconf/db/distro.d/defaults

@@ -113,7 +113,7 @@ toggle-iwd ACTION="":
         while IFS=':' read -r name type; do
             [[ -n "${name}" ]] || continue
             [[ "${type}" == "802-11-wireless" ]] || continue
-            sudo nmcli connection delete "${name}" \
+            sudo nmcli connection delete "${name}"
         done < <(nmcli -t -f NAME,TYPE connection show | sort -u)
     }
 

@@ -86,8 +86,9 @@ on_connection() {
 
     if [[ "${conn_type}" =~ 'wifi=' ]]; then
         ssid="${conn_type#*=}"
-        connected_ssid="$(nmcli -t -f IN-USE,ACTIVE,SSID dev wifi list | grep -- '^*:yes')"
-        [[ "${connected_ssid}" =~ "${ssid}" ]] && return 0
+        connected_ssid="$(nmcli -t -f IN-USE,ACTIVE,SSID dev wifi list \
+                            | awk -F: '$1 == "*" && $2 == "yes" {print $3}')"
+        [[ "${connected_ssid}" == "${ssid}" ]] && return 0
     elif [[ "$(nmcli -f TYPE connection show --active)" =~ "${conn_type}" ]]; then
         return 0
     else

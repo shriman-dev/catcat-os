@@ -3,9 +3,9 @@ ARG PROJECT_NAME
 ARG PROJECT_VENDOR
 ARG PROJECT_SOURCE
 ARG PROJECT_README
+ARG PROJECT_KERNEL
+ARG PROJECT_VERSION
 ARG PROJECT_REGISTRY
-ARG MAJOR_VERSION
-ARG CUSTOM_KERNEL
 ARG TIMEZONE
 ARG DATESTAMP
 ARG TIMESTAMP
@@ -15,17 +15,17 @@ ARG IMAGE_NAME
 ARG BASE_IMAGE
 ARG IMG_FLAVOR
 
-### BASE IMAGE
-FROM ${BASE_IMAGE}:${MAJOR_VERSION} AS catcat-os
+## BASE IMAGE
+FROM ${BASE_IMAGE}:${PROJECT_VERSION} AS catcat-os
 
 ARG PRETTY_NAME
 ARG PROJECT_NAME
 ARG PROJECT_VENDOR
 ARG PROJECT_SOURCE
 ARG PROJECT_README
+ARG PROJECT_KERNEL
+ARG PROJECT_VERSION
 ARG PROJECT_REGISTRY
-ARG MAJOR_VERSION
-ARG CUSTOM_KERNEL
 ARG TIMEZONE
 ARG DATESTAMP
 ARG TIMESTAMP
@@ -36,21 +36,22 @@ ARG BASE_IMAGE
 ARG IMG_FLAVOR
 
 ARG TZ="${TIMEZONE}"
-ARG BUILD_ROOT_DIR="/src"
-ARG BUILD_SETUP_DIR="${BUILD_ROOT_DIR}/setup"
-ARG BUILD_SCRIPT_LIB="${BUILD_SETUP_DIR}/lib/setup-lib.sh"
-ARG BUILD_CACHE_DIR="/var/cache/${PROJECT_NAME}"
+ARG PROJECT_CONTEXT="/ctx"
+ARG PROJECT_FILES="${PROJECT_CONTEXT}/files"
+ARG PROJECT_SETUP="${PROJECT_CONTEXT}/setup"
+ARG PROJECT_CACHE="/var/cache/${PROJECT_NAME}"
+ARG PROJECT_SHLIB="${PROJECT_SETUP}/lib/setup-lib.sh"
 
-### MODIFICATIONS
+## MODIFICATIONS
 RUN --mount=type=secret,id=sbmok_priv \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    --mount=type=bind,source=./,dst=/src,rw \
-    ${BUILD_SETUP_DIR}/setup-${IMG_FLAVOR}.sh
+    --mount=type=bind,source=./,dst=/ctx,rw \
+    ${PROJECT_SETUP}/setup-${IMG_FLAVOR}.sh
 
-### LINTING
-## Verify final image and contents are correct
+## LINTING
+### Verify final image and contents are correct
 RUN --network=none \
     --mount=type=tmpfs,dst=/run \
     bootc container lint

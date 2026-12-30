@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 services_enable() {
@@ -154,12 +154,12 @@ GLOBAL_DISABLE_SERVICES=(
 
 services_disable() {
     log "INFO" "Disabling and masking system services"
-    systemctl -v disable "${DISABLE_SERVICES[@]}" || true
-    systemctl -v mask "${DISABLE_SERVICES[@]}" || true
+    systemctl disable "${DISABLE_SERVICES[@]}" || true
+    systemctl mask "${DISABLE_SERVICES[@]}" || true
 
     log "INFO" "Disabling and masking global services"
-    systemctl -v --global disable "${GLOBAL_DISABLE_SERVICES[@]}" || true
-    systemctl -v --global mask "${GLOBAL_DISABLE_SERVICES[@]}" || true
+    systemctl --global disable "${GLOBAL_DISABLE_SERVICES[@]}" || true
+    systemctl --global mask "${GLOBAL_DISABLE_SERVICES[@]}" || true
     log "INFO" "Disabled system services"
 }
 

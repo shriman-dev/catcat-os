@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 # TWEAKS
@@ -81,7 +81,8 @@ sed -i -E 's|^GRUB_DEVICE=.*|GRUB_DEVICE="`${grub_probe} --target=device /sysroo
 #sed -i '/^hosts:/ s/myhostname//; /^hosts:.*files\s\+myhostname/! s/mdns4_minimal/myhostname &/' /etc/nsswitch.conf
 
 # Fix iso installation failing for the reason just package having CN readme
-rpm -q just &&
+if rpm -q just; then
     rm -v /usr/share/doc/just/README.*.md
+fi
 
 log "INFO" "System fixes applied"

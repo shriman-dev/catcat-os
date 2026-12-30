@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 TMP_DIR="/tmp/pkgs_external"
-FETCHED="${BUILD_CACHE_DIR}/fetched"
-SYS_CACHE="${BUILD_CACHE_DIR}/system-pkgs-external"
+FETCHED="${PROJECT_CACHE}/fetched"
+SYS_CACHE="${PROJECT_CACHE}/system-pkgs-external"
 BIN_DIR="${SYS_CACHE}/usr/bin"
 LIBEXEC_DIR="${SYS_CACHE}/usr/libexec"
 
 ucat_setup() {
     local import_dir="/usr/share/${PROJECT_NAME}/just"
     local import_file="${import_dir}file"
-    local justfile_dir="${BUILD_ROOT_DIR}/files/justfiles"
+    local justfile_dir="${PROJECT_CONTEXT}/files/justfiles"
     local fetched_justd="${FETCHED}/justfiles"
 
     ensure_dir "${import_dir}" "${fetched_justd}"
 
     log "INFO" "Installing ucat and ugum"
     check_file_presence "/usr/bin/ucat"
-    place_executable "${BUILD_CACHE_DIR}/conf_repos/ublue_packages" 'ugum'
+    place_executable "${PROJECT_CACHE}/conf_repos/ublue_packages" 'ugum'
 
     # Modify fetched just recipes
 
@@ -64,15 +64,15 @@ waydroid_setup() {
 }
 
 acpi_call() {
-    KVER="$(rpm -q "${CUSTOM_KERNEL:-kernel}" --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n')"
+    KVER="$(rpm -q "${PROJECT_KERNEL:-kernel}" --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n')"
     export KVER
 
     ensure_repo "https://github.com/nix-community/acpi_call.git" \
-                "${BUILD_CACHE_DIR}/conf_repos/acpi_call"
+                "${PROJECT_CACHE}/conf_repos/acpi_call"
 
-    cd -- "${BUILD_CACHE_DIR}/conf_repos/acpi_call"
+    cd -- "${PROJECT_CACHE}/conf_repos/acpi_call"
     make
-    install -v -D -m 0644 "${BUILD_CACHE_DIR}/conf_repos/acpi_call"/*.ko \
+    install -v -D -m 0644 "${PROJECT_CACHE}/conf_repos/acpi_call"/*.ko \
                   -t "/usr/lib/modules/${KVER}/extra/acpi_call"/
 
     depmod -a "${KVER}"

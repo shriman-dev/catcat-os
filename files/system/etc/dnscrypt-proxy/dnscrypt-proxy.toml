@@ -409,17 +409,17 @@ cloaking_rules = '/etc/dnscrypt-proxy/cloaking-rules.txt'
 
 ## Enable a DNS cache to reduce latency and outgoing traffic
 
-cache = false
+cache = true
 
 
 ## Cache size
 
-cache_size = 10000
+cache_size = 16384
 
 
 ## Minimum TTL for cached entries
 
-cache_min_ttl = 2400
+cache_min_ttl = 60
 
 
 ## Maximum TTL for cached entries
@@ -434,7 +434,7 @@ cache_neg_min_ttl = 60
 
 ## Maximum TTL for negatively cached entries
 
-cache_neg_max_ttl = 600
+cache_neg_max_ttl = 3600
 
 
 
@@ -902,7 +902,3 @@ skip_incompatible = true
 ## Mostly useful for testing your own servers.
 
 [static]
-
-
-
-

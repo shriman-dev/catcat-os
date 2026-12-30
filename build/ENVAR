@@ -9,10 +9,10 @@ ENVAR=(
     "PROJECT_VENDOR=shriman-dev"
     "PROJECT_SOURCE=https://raw.githubusercontent.com/shriman-dev/catcat-os"
     "PROJECT_README=https://raw.githubusercontent.com/shriman-dev/catcat-os/refs/heads/main/README.md"
+    "PROJECT_KERNEL=kernel-cachyos"
+    "PROJECT_VERSION=44"
     "PROJECT_REGISTRY=ghcr.io/shriman-dev"
     "DEFAULT_TAG=latest"
-    "MAJOR_VERSION=44"
-    "CUSTOM_KERNEL=kernel-cachyos"
     "TIMEZONE=$(readlink '/etc/localtime' | sed 's|.*/zoneinfo/||')"
     "DATESTAMP=$(date '+%Y%m%d')"
     "TIMESTAMP=$(date '+%H%M%S')"
@@ -24,4 +24,4 @@ ENVAR=(
 export "${ENVAR[@]}"
 
 # Export tags
-export BUILD_TAGS="${DEFAULT_TAG} ${MAJOR_VERSION}"
+export BUILD_TAGS="${DEFAULT_TAG} ${PROJECT_VERSION}"

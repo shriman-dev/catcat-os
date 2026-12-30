@@ -27,3 +27,9 @@ shellcheck --color=always \
            --exclude=SC1090,SC1091,SC2016,SC2034,SC2076,SC2154 \
            --enable=add-default-case,avoid-negated-conditions,avoid-nullary-conditions,check-set-e-suppressed,deprecate-which,quote-safe-variables,require-double-brackets,require-variable-braces,useless-use-of-cat \
            "${found_scripts[@]}"
+
+readarray -t found_justfiles < <(fd -HI -t f '^(justfile|.*\.just)$')
+
+for file in "${found_justfiles[@]}"; do
+    just --unstable --fmt --check -f "${file}"
+done

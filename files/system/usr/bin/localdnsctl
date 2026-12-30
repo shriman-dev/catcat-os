@@ -156,8 +156,9 @@ setup_localdns() {
                 readarray -t archive_parts < \
                     <(find "${store_dir}" -type f -name '*.tar.*' | sort)
 
-                cat "${archive_parts[@]}" | tar -C "${tmp_dir}"/ --zstd -xvf - &&
-                cp ${_vb:+-v} -f -- "${tmp_dir}/${src_file}" "${dst_file}"
+                [[ ${#archive_parts[@]} -gt 0 ]] &&
+                    cat "${archive_parts[@]}" | tar -C "${tmp_dir}"/ --zstd -xvf - &&
+                    cp ${_vb:+-v} -f -- "${tmp_dir}/${src_file}" "${dst_file}"
             } || {
                 rm ${_vb:+-v} -rf "${tmp_dir}"
                 die "Failed to place stored blocklist archive"

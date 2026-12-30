@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
-SYS_CACHE="${BUILD_CACHE_DIR}/system-theming"
+SYS_CACHE="${PROJECT_CACHE}/system-theming"
 
 desktop_files() {
     local entries_dir="/usr/share/applications"

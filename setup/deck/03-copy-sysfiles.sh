@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 log "INFO" "Fetching remote configurations"
-SYS_CACHE="${BUILD_CACHE_DIR}/system-${IMAGE_NAME}"
+SYS_CACHE="${PROJECT_CACHE}/system-${IMAGE_NAME}"
 bazz_repo="ublue-os/bazzite"
 shareddk="system_files/deck/shared"
 

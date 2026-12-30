@@ -138,7 +138,26 @@ if [[ "${variant_image}" =~ "catcat-os-nv" ]]; then
 #   fi
 fi
 
+
+
 # FIXES
+# Prevents GTK4/Libadwaita graphical glitches on Intel xe/i915 drivers
+intel_fix_conf="/etc/environment.d/intel-gtk-fix.conf"
+
+ensure_dir "$(dirname "${intel_fix_conf}")"
+if lsmod | awk '$3 > 0' | grep -qE '^(xe|i915) '; then
+    if [[ ! -f "${intel_fix_conf}" ]]; then
+        echo "GSK_RENDERER=gl" > "${intel_fix_conf}"
+        systemctl daemon-reload
+        #systemctl --user daemon-reload
+    fi
+elif [[ -f "${intel_fix_conf}" ]]; then
+    rm "${intel_fix_conf}"
+    systemctl daemon-reload
+    #systemctl --user daemon-reload
+fi
+
+
 # Set default target to graphical on base images, fixes rebase
 current_default_target="$(systemctl get-default)"
 default_target="graphical.target"

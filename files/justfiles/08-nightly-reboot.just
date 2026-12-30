@@ -31,9 +31,7 @@ cancel-nightly-reboot:
     #!/usr/bin/bash
     source /usr/lib/catcat-os/bash-lib.sh
     if [[ ! -d /run/NIGHTLY_REBOOT ]]; then
-        err "Nightly reboot was not sequenced correctly"
-        exit 1
+        die "Nightly reboot was not sequenced correctly"
     fi
     echo "${USER}" | tee /run/NIGHTLY_REBOOT/user
     echo "Nightly reboot was cancelled by user: ${USER}" | tee /run/NIGHTLY_REBOOT/cancelled
-

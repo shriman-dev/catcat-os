@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 #log "INFO" "Enabling system services"
@@ -14,11 +14,11 @@ DISABLE_SERVICES=(
 )
 
 log "INFO" "Disabling and masking system services"
-systemctl -v disable "${DISABLE_SERVICES[@]}" || true
-systemctl -v mask "${DISABLE_SERVICES[@]}" || true
+systemctl disable "${DISABLE_SERVICES[@]}" || true
+systemctl mask "${DISABLE_SERVICES[@]}" || true
 log "INFO" "Disabled system services"
 
 log "INFO" "Disabling and masking system services"
-systemctl -v disable ds-inhibit.service || true
-systemctl -v mask ds-inhibit.service || true
+systemctl disable ds-inhibit.service || true
+systemctl mask ds-inhibit.service || true
 log "INFO" "Disabled system services"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 # Kernel sign checks
@@ -21,8 +21,8 @@ REMOVE_PKGS=(
     "akmod-nvidia"
     "akmods"
     "kernel-headers"
-    "${CUSTOM_KERNEL:-"kernel"}-devel"
-    "${CUSTOM_KERNEL:-"kernel"}-devel-matched"
+    "${PROJECT_KERNEL:-"kernel"}-devel"
+    "${PROJECT_KERNEL:-"kernel"}-devel-matched"
 )
 
 dnf5 -y remove "${REMOVE_PKGS[@]}"
@@ -91,9 +91,9 @@ relocate_accounts() {
 }
 
 relocate_accounts "/etc/passwd" "/usr/lib/passwd" "/etc/shadow" \
-                  'root' 'root:x:0:0:root:/root:/bin/bash'
+                  '^root:' 'root:x:0:0:root:/root:/bin/bash'
 relocate_accounts "/etc/group" "/usr/lib/group" "/etc/gshadow" \
-                  'root|wheel' $'root:x:0:\nwheel:x:10:'
+                  '^(root|wheel):' $'root:x:0:\nwheel:x:10:'
 
 # Extra lock files created by container processes that might cause issues
 rm -vf /etc/.pwd.lock \

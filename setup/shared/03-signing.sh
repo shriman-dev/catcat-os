@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 # Container image policy
 log "INFO" "Configuring container signing policy"
-TEMPLATE_POLICY="${BUILD_SETUP_DIR}/setup_files/policy.json"
+TEMPLATE_POLICY="${PROJECT_SETUP}/setup_files/policy.json"
 COSIGN_PUB_KEY="/usr/share/pki/containers/${PROJECT_NAME}.pub"
 POLICY_FILE="/etc/containers/policy.json"
 
-cp -vf "${BUILD_ROOT_DIR}/cosign.pub" "${COSIGN_PUB_KEY}"
+cp -vf "${PROJECT_CONTEXT}/cosign.pub" "${COSIGN_PUB_KEY}"
 
 # Copy the template policy.json if the file is missing or lacks 'reject' default policy
 [[ ! -f "${POLICY_FILE}" ]] && cp -vf "${TEMPLATE_POLICY}" "${POLICY_FILE}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "${BUILD_SCRIPT_LIB}"
+source "${PROJECT_SHLIB}"
 set -xeuo pipefail
 
 #avahi avahi-libs fuse-sshfs irqbalance
@@ -79,7 +79,7 @@ log "INFO" "Debloating..."
 dnf5 -y remove "${REMOVE_PKGS[@]}"
 dnf5 -y autoremove
 
-if [[ -n "${CUSTOM_KERNEL:-}" ]]; then
+if [[ -n "${PROJECT_KERNEL:-}" ]]; then
     dnf5 -y versionlock delete "${KERNEL_PKGS[@]}" || true
     dnf5 -y --setopt=protect_running_kernel=False \
             remove --no-autoremove "${KERNEL_PKGS[@]}"

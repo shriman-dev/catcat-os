@@ -97,7 +97,7 @@ jobs:
           source "${GITHUB_WORKSPACE}/build/ENVAR"
           set -x
 
-          ISO_NAME="${IMAGE_NAME}-${MAJOR_VERSION}.${DATETIMESTAMP}.${ARCH}.iso"
+          ISO_NAME="${IMAGE_NAME}-${PROJECT_VERSION}.${DATETIMESTAMP}.${ARCH}.iso"
           UPLOAD_DIR="${GITHUB_WORKSPACE}/upload"
 
           mkdir -vp "${UPLOAD_DIR}"
