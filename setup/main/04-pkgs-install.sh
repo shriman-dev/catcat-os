@@ -291,7 +291,7 @@ COMMON=(
     "hdparm"
     "nvme-cli"
     "gdu"
-    "btdu"
+    "++btdu"
     "compsize"
 
     # Backup, Archive. Encryption and Compression
