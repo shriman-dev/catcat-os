@@ -65,10 +65,9 @@ DESKTOP_EXTRAS=(
     # Dev Tools
     ##criu criu-amdgpu-plugin ptyxis ghostty lazygit
     "pv" # tool for monitoring the progress of data through a pipeline
-    "glow"
     "uv"
+    "glow"
     "neovim"
-    #"++llama-cpp"
     "moreutils"
     "ShellCheck"
     "zed-preview" # From terra
@@ -136,14 +135,13 @@ DESKTOP_EXTRAS=(
     "espeak-ng"
     "solaar-udev" # Udev rules for Logitech wireless receivers
 #    "rocm"
-#    "rocm-core"
-#    "rocm-hip"
-#    "rocm-opencl"
-#    "rocminfo"
-#    "rocm-clinfo"
-#    "rocm-smi"
-#    "hipblas"
-#    "hipblaslt"
+    "rocm-hip"
+    "rocm-core"
+    "rocm-opencl"
+    "amdsmi"
+    "rocm-smi"
+    "rocminfo"
+    "rocm-clinfo"
 )
 
 DESKTOP_COMMON=(
@@ -293,7 +291,7 @@ COMMON=(
     "hdparm"
     "nvme-cli"
     "gdu"
-    "++btdu"
+    "btdu"
     "compsize"
 
     # Backup, Archive. Encryption and Compression

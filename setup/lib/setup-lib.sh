@@ -46,7 +46,7 @@ enable_rpm_repos() {
 #                terra-release-multimedia
         dnf5 -y config-manager setopt "terra*.enabled=0"
         dnf5 -y config-manager setopt \
-                "*terra*.exclude=nerd-fonts topgrade scx-* python3-protobuf zlib-devel"
+                "*terra*.exclude=scx-* python3-protobuf zlib-devel"
     fi
 
     # Negativo17 Multimedia Repo
