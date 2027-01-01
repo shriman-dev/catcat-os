@@ -25,8 +25,8 @@ alias grep='grep --color=always'
 alias egrep='grep --color=always -E'
 alias fgrep='grep --color=always -F'
 alias rgrep='grep --color=always -r'
-alias unarcv='unarchive'
 alias ramcln="sudo /usr/bin/ramclean"
+alias unpakr='unarchive'
 alias killall='killall -vw'
 alias usorted="sort | uniq -c | sort --ignore-leading-blanks --numeric-sort"
 

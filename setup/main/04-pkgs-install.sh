@@ -177,6 +177,9 @@ DESKTOP_COMMON=(
     "brightnessctl"
 
     # Dev Tools
+    "gcc"
+    "gcc-c++"
+    "ccache"
     "git"
     "curl"
     "micro"

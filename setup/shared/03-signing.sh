@@ -73,7 +73,7 @@ sbsign_modules() {
                 *.ko)
                     sign_module "${_kmod}"
                     ;;
-                *.ko.bz*)
+                *.ko.bz|*.ko.bz2)
                     bzip2 --quiet --force --decompress "${_kmod}"
                     sign_module "${_kmod%.bz*}"
                     bzip2 --quiet --force --best "${_kmod%.bz*}"

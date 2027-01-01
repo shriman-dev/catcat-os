@@ -54,7 +54,7 @@ sync_default_configs() {
 
             { ocopy /usr/share/themes/*{Catppuccin,Lavanda}* "${LOCALSHARE}/themes"; } ||
                 err "Theme update failed"
-            cp -vf "${update_info}" "${lastup_info}_ii" || err "SHA update failed"
+            cp -vf "${update_info}" "${lastup_info}_desktop" || err "SHA update failed"
         fi
     fi
     log "INFO" "Configs updated"
@@ -191,12 +191,7 @@ shell_setup() {
     # Build bat cache
     /usr/bin/bat cache --build
 
-    # Fish shell
-    # To load fish config
-    sed '/status is-interactive || exit 0/d' \
-            /usr/share/fish/vendor_conf.d/a-decor.fish | fish >/dev/null
-    #
-    if [[ -n ${CATCAT_SYSTEM_UPDATED:-} ]]; then
+    if [[ -n "${CATCAT_SYSTEM_UPDATED:-}" ]]; then
         ensure_dir "${CONFIG}/fish/themes"
     fi
 
@@ -214,11 +209,10 @@ theme_flatpak_apps() {
     local _dir
     ensure_dir "${LOCALSHARE}"/{themes,icons,fonts}
     for _dir in themes icons; do
-        [[ "${HOME_DIR}/.${_dir}" -ef "${HOME_DIR}/.local/share/${_dir}" ]]  && continue
+        [[ "${HOME_DIR}/.${_dir}" -ef "${HOME_DIR}/.local/share/${_dir}" ]] && continue
 
         if [[ -d "${HOME_DIR}/.${_dir}" ]]; then
-            mv -f "${HOME_DIR}/.${_dir}"/* "${LOCALSHARE}/${_dir}"
-            mv -f "${HOME_DIR}/.${_dir}"/.* "${LOCALSHARE}/${_dir}"
+            ( shopt -s dotglob; mv -f "${HOME_DIR}/.${_dir}"/* "${LOCALSHARE}/${_dir}" )
             [[ -n "$(ls -A "${HOME_DIR}/.${_dir}" 2>/dev/null)" ]] && {
                 err "${HOME_DIR}/.${_dir} is not empty after moving files; leaving it in place"
                 continue

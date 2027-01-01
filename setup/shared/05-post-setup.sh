@@ -15,14 +15,14 @@ log "INFO" "Running post setup cleanup"
 # Remove packages no longer needed
 log "INFO" "Running package removal"
 REMOVE_PKGS=(
-    "make"
-    "gcc"
-    "gcc-c++"
     "akmod-nvidia"
     "akmods"
-    "kernel-headers"
-    "${PROJECT_KERNEL:-"kernel"}-devel"
-    "${PROJECT_KERNEL:-"kernel"}-devel-matched"
+    #"make"
+    #"gcc"
+    #"gcc-c++"
+    #"kernel-headers"
+    #"${PROJECT_KERNEL:-"kernel"}-devel"
+    #"${PROJECT_KERNEL:-"kernel"}-devel-matched"
 )
 
 dnf5 -y remove "${REMOVE_PKGS[@]}"

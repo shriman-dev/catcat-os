@@ -47,11 +47,8 @@ unarchive() {
             log "DEBUG" "Extracting RAR archive in: ${dest}"
             ( cd -- "${dest}" && unrar x "${archive}" )
             ;;
-        *.tar.bz|*.tar.bz2|*.tar.gz|*.tar.lz4|*.tar.lz|*.tar.lzma|*.tar.lzo|*.tar.xz)
-            log "DEBUG" "Extracting TAR archive in: ${dest}"
-            tar ${_vb:+-v} -xf "${archive}" -C "${dest}"
-            ;;
-        *.tar|*.tar.z|*.tar.zst|*.tbz2|*.tbz|*.tgz|*.tlz|*.tlzo|*.txz|*.tzst)
+        *.tar.[glrsx]z|*.tar.b[rz]|*.tar.bz[23]|*.tar.lz[4hmow]|*.tar.lzma|*.tar.z|*.tar.zst| \
+        *.ta[rz]|*.t[glrsx]z|*.tb[rz]|*.tbz[23]|*.tlz[4hmow]|*.tz|*.tzo|*.tzst)
             log "DEBUG" "Extracting TAR archive in: ${dest}"
             tar ${_vb:+-v} -xf "${archive}" -C "${dest}"
             ;;

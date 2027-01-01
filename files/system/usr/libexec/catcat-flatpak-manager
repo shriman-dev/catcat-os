@@ -92,6 +92,8 @@ remove_filesystem_access() {
         "com.google.Chrome"
     )
 
+    [[ "${SCOPE}" == "--user" ]] && return 0
+
     for app in "${apps_array[@]}"; do
         if [[ " ${FLATPAK_APPS[*]} " =~ " ${app} " && \
                 ! -f "/var/lib/flatpak/overrides/${app}" ]]; then
@@ -113,7 +115,7 @@ remove_filesystem_access() {
                 }
             fi
         fi
-  done
+    done
 }
 
 # secure flatpak apps
@@ -261,20 +263,20 @@ EOF
 }
 
 main() {
-    SCOPE="--system"
     FLATPAK_PATHS=("/var/lib/flatpak/app")
-    FL_OVERRIDES_DIR="${FLATPAK_PATHS[0]/app/overrides}"
-    [[ ${UID} -ne 0 ]] && {
-        SCOPE="--user"
-        FLATPAK_PATHS+=("${HOME}/.local/share/flatpak/app")
-        FL_OVERRIDES_DIR="${FLATPAK_PATHS[1]/app/overrides}"
-    }
-    readarray -t FLATPAK_APPS < \
-        <(find "${FLATPAK_PATHS[@]}" -maxdepth 1 -mindepth 1 -type d -printf "%f\n")
 
     # When flatpak global perms does not contain OS defaults apply them
-    ensure_dir "${FL_OVERRIDES_DIR}"
     if [[ $# -eq 0 ]]; then
+        SCOPE="--system"
+        FL_OVERRIDES_DIR="${FLATPAK_PATHS[0]/app/overrides}"
+        [[ ${UID} -ne 0 ]] && {
+            SCOPE="--user"
+            FLATPAK_PATHS+=("${HOME}/.local/share/flatpak/app")
+            FL_OVERRIDES_DIR="${FLATPAK_PATHS[1]/app/overrides}"
+        }
+        readarray -t FLATPAK_APPS < \
+            <(find "${FLATPAK_PATHS[@]}" -maxdepth 1 -mindepth 1 -type d -printf "%f\n")
+        ensure_dir "${FL_OVERRIDES_DIR}"
         grep -- 'devices=.*!all' "${FL_OVERRIDES_DIR}/global" | grep -- 'devices=.*!kvm' ||
             apply_global_restrictions
         exit 0
@@ -286,8 +288,18 @@ main() {
                 show_help
                 exit 0
                 ;;
-            --user|--system)
+            --system)
                 SCOPE="${1}"
+                FL_OVERRIDES_DIR="${FLATPAK_PATHS[0]/app/overrides}"
+                readarray -t FLATPAK_APPS < \
+                    <(find "${FLATPAK_PATHS[@]}" -maxdepth 1 -mindepth 1 -type d -printf "%f\n")
+                ;;
+            --user)
+                SCOPE="${1}"
+                FLATPAK_PATHS+=("${HOME}/.local/share/flatpak/app")
+                FL_OVERRIDES_DIR="${FLATPAK_PATHS[1]/app/overrides}"
+                readarray -t FLATPAK_APPS < \
+                    <(find "${FLATPAK_PATHS[@]}" -maxdepth 1 -mindepth 1 -type d -printf "%f\n")
                 ;;
             --install-all)
                 install_flatpaks

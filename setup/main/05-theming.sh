@@ -151,7 +151,7 @@ install_gtk_themes() {
         theme_url="https://github.com/shriman-dev/Catppuccin-Gtk-Theme.git"
         theme_repo="/tmp/themes/Catppuccin-Gtk-Theme"
 
-        git clone --depth 1 "${theme_url}" "${theme_repo}"
+        ensure_repo "${theme_url}" "${theme_repo}"
         install_exec="$(find "${theme_repo}" -type f -name 'install.sh' -print -quit)"
         chmod -v +x "${install_exec}"
         "${install_exec}" --dest "${THEMES_DIR}" --name 'Catppuccin' --theme all \

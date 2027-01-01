@@ -207,7 +207,8 @@ get_fonts() {
 
     mkdir ${_vb:+-v} -p "${font_tmpd}" "${font_dest}"
     case "${font_url,,}" in
-        *.zip|*.7z|*.rar|*.tar.*|*.tar|*.tbz|*.tbz2|*.tgz|*.tlz|*.txz|*.tzst)
+        *.zip|*.7z|*.rar| \
+        *.tar.*|*.ta[rz]|*.t[glrsx]z|*.tb[rz]|*.tbz[23]|*.tlz[4hmow]|*.tz|*.tzo|*.tzst)
             oget "${tmpdir}/${url_file}" "${font_url}"
             unarchive "${tmpdir}/${url_file}" "${font_tmpd}" >/dev/null
             ;;
